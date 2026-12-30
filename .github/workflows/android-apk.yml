@@ -48,7 +48,7 @@ jobs:
 
           keytool -genkeypair -v \
             -keystore "$GITHUB_WORKSPACE/my-upload-key.jks" \
-            -storepass ci-temporary-store -alias upload -keypass ci-temporary-key \
+            -storepass ci-temporary-store -alias upload -keypass ci-temporary-store \
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Temporary CI Release,O=Build,C=US"
 
@@ -57,7 +57,7 @@ jobs:
           chmod +x ./gradlew
           KEYSTORE_PATH="$GITHUB_WORKSPACE/my-upload-key.jks" \
           STORE_PASSWORD="ci-temporary-store" \
-          KEY_PASSWORD="ci-temporary-key" \
+          KEY_PASSWORD="ci-temporary-store" \
             ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:assembleRelease
 
       - name: Rename APK outputs
