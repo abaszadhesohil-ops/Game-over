@@ -1,0 +1,134 @@
+[
+  {
+    "id": "water",
+    "name": "آب",
+    "sellPrice": 10,
+    "buyPrice": 5,
+    "location": "FRIDGE",
+    "locationLabel": "یخچال",
+    "modelDesc": "بطری شیشه‌ای با قطره‌ی آب",
+    "soundType": "GLASS",
+    "isCold": true
+  },
+  {
+    "id": "red_soda",
+    "name": "نوشابه‌ی قرمز",
+    "sellPrice": 18,
+    "buyPrice": 9,
+    "location": "FRIDGE",
+    "locationLabel": "یخچال",
+    "modelDesc": "بطری کمرباریک با حباب",
+    "soundType": "FIZZ",
+    "isCold": true
+  },
+  {
+    "id": "hot_tea",
+    "name": "چای داغ",
+    "sellPrice": 15,
+    "buyPrice": 7,
+    "location": "COUNTER",
+    "locationLabel": "سماور",
+    "modelDesc": "استکان کمرباریک با بخار",
+    "soundType": "TEA",
+    "isCold": false
+  },
+  {
+    "id": "milk",
+    "name": "شیر",
+    "sellPrice": 16,
+    "buyPrice": 8,
+    "location": "FRIDGE",
+    "locationLabel": "یخچال",
+    "modelDesc": "پاکت مچاله با تاریخ عجیب",
+    "soundType": "CARTON",
+    "isCold": true
+  },
+  {
+    "id": "canned_food",
+    "name": "کنسرو",
+    "sellPrice": 25,
+    "buyPrice": 12,
+    "location": "SHELVES",
+    "locationLabel": "قفسه",
+    "modelDesc": "قوطی زنگ‌زده با برچسب",
+    "soundType": "CAN",
+    "isCold": false
+  },
+  {
+    "id": "bread",
+    "name": "نان",
+    "sellPrice": 12,
+    "buyPrice": 6,
+    "location": "SHELVES",
+    "locationLabel": "قفسه",
+    "modelDesc": "نان برشته با بافت ترک",
+    "soundType": "SOFT",
+    "isCold": false
+  },
+  {
+    "id": "candle",
+    "name": "شمع",
+    "sellPrice": 14,
+    "buyPrice": 7,
+    "location": "SHELVES",
+    "locationLabel": "قفسه",
+    "modelDesc": "موم چکیده و شعله‌ی زنده",
+    "soundType": "WAX",
+    "isCold": false
+  },
+  {
+    "id": "salt",
+    "name": "نمک",
+    "sellPrice": 8,
+    "buyPrice": 4,
+    "location": "SHELVES",
+    "locationLabel": "قفسه",
+    "modelDesc": "کیسه‌ی پارچه‌ای گره‌خورده",
+    "soundType": "RUSTLE",
+    "isCold": false
+  },
+  {
+    "id": "battery",
+    "name": "باتری",
+    "sellPrice": 22,
+    "buyPrice": 11,
+    "location": "SHELVES",
+    "locationLabel": "قفسه",
+    "modelDesc": "دو سر فلزی و برچسب",
+    "soundType": "METAL",
+    "isCold": false
+  },
+  {
+    "id": "mirror",
+    "name": "آینه",
+    "sellPrice": 40,
+    "buyPrice": 20,
+    "location": "SHELVES",
+    "locationLabel": "قفسه",
+    "modelDesc": "قاب برنجی کنده‌کاری‌شده",
+    "soundType": "MIRROR",
+    "isCold": false
+  },
+  {
+    "id": "bandage",
+    "name": "باند",
+    "sellPrice": 20,
+    "buyPrice": 10,
+    "location": "SHELVES",
+    "locationLabel": "قفسه",
+    "modelDesc": "رول پارچه‌ای نیمه‌باز",
+    "soundType": "CLOTH",
+    "isCold": false
+  },
+  {
+    "id": "black_bottle",
+    "name": "شیشه‌ی سیاه",
+    "sellPrice": 90,
+    "buyPrice": 45,
+    "location": "STORAGE",
+    "locationLabel": "لوله",
+    "modelDesc": "شیشه‌ی درپوش‌دار با دود متحرک",
+    "soundType": "VOID",
+    "isCold": false
+  }
+]

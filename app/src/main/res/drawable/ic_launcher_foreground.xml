@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Arch doorway silhouette -->
+    <path
+        android:fillColor="#2A211C"
+        android:pathData="M34,80 L34,42 C34,30 43,22 54,22 C65,22 74,30 74,42 L74,80 Z" />
+    <!-- Aged brass frame -->
+    <path
+        android:fillColor="#C6934B"
+        android:pathData="M31,82 L31,42 C31,28.5 41.2,19 54,19 C66.8,19 77,28.5 77,42 L77,82 L73,82 L73,42 C73,31 64.5,23 54,23 C43.5,23 35,31 35,42 L35,82 Z" />
+    <!-- Brass counter bell dome -->
+    <path
+        android:fillColor="#E0B166"
+        android:pathData="M36,70 C36,56 44,47 54,47 C64,47 72,56 72,70 Z" />
+    <path
+        android:fillColor="#A67432"
+        android:pathData="M33,70 L75,70 L75,75 L33,75 Z" />
+    <path
+        android:fillColor="#F4CE86"
+        android:pathData="M49,42 L59,42 L59,47 L49,47 Z" />
+    <!-- Glowing amber keyhole / eye inside the shop bell -->
+    <path
+        android:fillColor="#11161F"
+        android:pathData="M54,53 C57.8,53 61,56.1 61,59.8 C61,62.5 59.3,64.8 57,65.9 L58.5,73 L49.5,73 L51,65.9 C48.7,64.8 47,62.5 47,59.8 C47,56.1 50.2,53 54,53 Z" />
+    <!-- Numeral 7 stylized glow in amber -->
+    <path
+        android:fillColor="#FFCA62"
+        android:pathData="M48,29 L61,29 L61,32.5 L54.2,41 L50.4,41 L56.8,32.5 L48,32.5 Z" />
+    <!-- Cold cyan eye dot -->
+    <path
+        android:fillColor="#6ED6F0"
+        android:pathData="M54,59.5m-2.4,0a2.4,2.4 0,1 1,4.8 0a2.4,2.4 0,1 1,-4.8 0" />
+    <!-- Ground plinth -->
+    <path
+        android:fillColor="#8C5F29"
+        android:pathData="M28,78 L80,78 L80,83 L28,83 Z" />
+</vector>

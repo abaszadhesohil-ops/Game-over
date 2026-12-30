@@ -1,0 +1,6 @@
+{
+  "name": "شیفت هفتم",
+  "description": "بازی ترسناک سه‌بعدی آفلاین در مغازه‌ای قدیمی زیر باران همیشگی با ۷ شب، ۱۴ موجود، ۱۰ پایان و مدل‌سازی کامل با کد.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
