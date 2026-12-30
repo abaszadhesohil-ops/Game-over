@@ -79,6 +79,8 @@ class SceneNode(val name: String = "node") {
         uRoughness: Int,
         uWarpAmp: Int,
         uTex: Int,
+        uNormalMap: Int,
+        uRoughMap: Int,
         transparentPass: Boolean
     ) {
         if (!visible) return
@@ -108,9 +110,19 @@ class SceneNode(val name: String = "node") {
                 GLES30.glUniform1f(uRoughness, mat.roughness)
                 GLES30.glUniform1f(uWarpAmp, mat.warpAmp)
 
+                val pbr = textures.getPbr(mat.textureKey)
                 GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
-                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures.get(mat.textureKey))
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, pbr.albedo)
                 GLES30.glUniform1i(uTex, 0)
+
+                GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, pbr.normal)
+                GLES30.glUniform1i(uNormalMap, 1)
+
+                GLES30.glActiveTexture(GLES30.GL_TEXTURE2)
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, pbr.roughness)
+                GLES30.glUniform1i(uRoughMap, 2)
+
                 m.draw()
             }
         }
@@ -118,7 +130,7 @@ class SceneNode(val name: String = "node") {
             c.drawRecursive(
                 shader, textures, vpMatrix, mvpScratch, normalMatScratch, invScratch,
                 uMvp, uModel, uNormalMat, uBaseColor, uEmissive, uAlpha, uRoughness, uWarpAmp, uTex,
-                transparentPass
+                uNormalMap, uRoughMap, transparentPass
             )
         }
     }

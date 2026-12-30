@@ -157,7 +157,18 @@ class ShopBuilder(private val cache: MeshCache, private val itemFactory: ItemMes
             })
         })
 
-        // Flickering ceiling pendant lamp
+        // Brass trim rail & rivets along front edge of counter
+        val brassTrim = cache.getOrCreate("counter_brass_trim") { GeometryBuilder.beveledBox(3.64f, 0.032f, 0.045f, bevel = 0.012f, segments = 3) }
+        root.addChild(SceneNode("counter_brass_front").apply {
+            mesh = brassTrim; setPos(0f, 1.00f, -0.06f)
+            material = SceneMaterial("brass", floatArrayOf(1f, 0.85f, 0.48f), roughness = 0.24f)
+        })
+        root.addChild(SceneNode("counter_brass_back").apply {
+            mesh = brassTrim; setPos(0f, 1.00f, -1.04f)
+            material = SceneMaterial("brass", floatArrayOf(1f, 0.85f, 0.48f), roughness = 0.24f)
+        })
+
+        // Hanging warm pendant lamp + soft bloom halo
         val cord = cache.getOrCreate("lamp_cord") {
             GeometryBuilder.tubeAlongCurve(listOf(Vec3(0f, 3.5f, -0.5f), Vec3(0f, 2.58f, -0.5f)), listOf(0.012f, 0.012f), 8)
         }
@@ -167,13 +178,39 @@ class ShopBuilder(private val cache: MeshCache, private val itemFactory: ItemMes
         val bulb = cache.getOrCreate("lamp_bulb") {
             GeometryBuilder.displacedHead(0.06f, 0.075f, 0.06f, socketDepth = 0f, cheekPop = 0f, noseSize = 0f, noiseAmp = 0f, latSegs = 10, lonSegs = 12)
         }
-        root.addChild(SceneNode("lamp_cord").apply { mesh = cord; material = SceneMaterial("white", floatArrayOf(0.14f, 0.14f, 0.14f)) })
-        root.addChild(SceneNode("lamp_shade").apply { mesh = shade; setPos(0f, 2.48f, -0.5f); material = SceneMaterial("rust_metal", floatArrayOf(0.45f, 0.42f, 0.38f), roughness = 0.42f) })
+        val haloMesh = cache.getOrCreate("fx_bloom_halo") { GeometryBuilder.plane(1.35f, 1.35f) }
+        root.addChild(SceneNode("lamp_cord").apply { mesh = cord; material = SceneMaterial("rust_metal", floatArrayOf(0.24f, 0.22f, 0.20f)) })
+        root.addChild(SceneNode("lamp_shade").apply { mesh = shade; setPos(0f, 2.48f, -0.5f); material = SceneMaterial("brass", floatArrayOf(0.55f, 0.46f, 0.34f), roughness = 0.34f) })
         val lampBulbNode = SceneNode("lamp_bulb").apply {
             mesh = bulb; setPos(0f, 2.43f, -0.5f)
-            material = SceneMaterial("white", floatArrayOf(1f, 0.90f, 0.64f), emissive = floatArrayOf(1.6f, 1.15f, 0.55f), roughness = 0.1f)
+            material = SceneMaterial("white", floatArrayOf(1f, 0.90f, 0.64f), emissive = floatArrayOf(1.9f, 1.35f, 0.62f), roughness = 0.1f)
+            addChild(SceneNode("lamp_halo").apply {
+                mesh = haloMesh; setPos(0f, -0.04f, 0.08f)
+                material = SceneMaterial("bloom_halo", floatArrayOf(1f, 0.80f, 0.44f), emissive = floatArrayOf(0.55f, 0.36f, 0.14f), alpha = 0.32f, roughness = 1f)
+            })
         }
         root.addChild(lampBulbNode)
+
+        // Overhead curved iron conduit pipe for rich ceiling depth
+        val ceilingPipe = cache.getOrCreate("ceil_conduit") {
+            GeometryBuilder.tubeAlongCurve(
+                listOf(Vec3(-4.4f, 3.25f, 1.8f), Vec3(-1.4f, 3.22f, 1.9f), Vec3(1.8f, 3.24f, 1.7f), Vec3(4.4f, 3.20f, 1.8f)),
+                listOf(0.055f, 0.058f, 0.055f, 0.058f), 10
+            )
+        }
+        root.addChild(SceneNode("ceil_conduit").apply {
+            mesh = ceilingPipe
+            material = SceneMaterial("rust_metal", floatArrayOf(0.72f, 0.62f, 0.54f), roughness = 0.52f)
+        })
+
+        // Wet entrance puddle reflection sheen
+        val puddleMesh = cache.getOrCreate("entrance_puddle") {
+            GeometryBuilder.displacedHead(0.95f, 0.008f, 0.55f, socketDepth = 0f, cheekPop = 0f, noseSize = 0f, noiseAmp = 0.02f, seed = 44, latSegs = 8, lonSegs = 14)
+        }
+        root.addChild(SceneNode("entrance_puddle").apply {
+            mesh = puddleMesh; setPos(0.15f, 0.01f, -3.55f)
+            material = SceneMaterial("door_glass", floatArrayOf(0.32f, 0.58f, 0.78f), emissive = floatArrayOf(0.04f, 0.09f, 0.14f), alpha = 0.42f, roughness = 0.06f)
+        })
 
         // ===== 2. ENTRANCE (ورودی) =====
         val doorJamb = cache.getOrCreate("door_jamb") { GeometryBuilder.beveledBox(0.18f, 2.86f, 0.28f, bevel = 0.025f, segments = 3) }
@@ -210,11 +247,16 @@ class ShopBuilder(private val cache: MeshCache, private val itemFactory: ItemMes
         }
         root.addChild(doorBellNode)
 
-        // Neon Persian sign ("شیفت هفتم")
+        // Neon Persian sign ("شیفت هفتم") + soft cyan/amber bloom halo
         val neonMesh = cache.getOrCreate("neon_plane") { GeometryBuilder.plane(1.7f, 0.68f) }
         val neonSignNode = SceneNode("neon_sign").apply {
             mesh = neonMesh; setPos(0f, 3.12f, -4.16f)
-            material = SceneMaterial("neon_sign", floatArrayOf(1f, 1f, 1f), emissive = floatArrayOf(0.45f, 0.82f, 1.0f), roughness = 0.15f)
+            material = SceneMaterial("neon_sign", floatArrayOf(1f, 1f, 1f), emissive = floatArrayOf(0.55f, 0.92f, 1.15f), roughness = 0.15f)
+            addChild(SceneNode("neon_halo").apply {
+                mesh = cache.getOrCreate("fx_neon_halo") { GeometryBuilder.plane(2.4f, 1.25f) }
+                setPos(0f, 0f, 0.04f)
+                material = SceneMaterial("bloom_halo", floatArrayOf(0.45f, 0.90f, 1f), emissive = floatArrayOf(0.18f, 0.42f, 0.56f), alpha = 0.24f, roughness = 1f)
+            })
         }
         root.addChild(neonSignNode)
 
@@ -254,6 +296,11 @@ class ShopBuilder(private val cache: MeshCache, private val itemFactory: ItemMes
         val crtScreenNode = SceneNode("crt_screen").apply {
             mesh = crtPlane; setPos(1.5f, 1.15f, 5.27f); setRot(0f, 180f, 0f)
             material = SceneMaterial("crt_green", floatArrayOf(1f, 1f, 1f), emissive = floatArrayOf(0.32f, 0.95f, 0.52f), roughness = 0.1f)
+            addChild(SceneNode("crt_halo").apply {
+                mesh = cache.getOrCreate("fx_crt_halo") { GeometryBuilder.plane(0.95f, 0.78f) }
+                setPos(0f, 0f, 0.025f)
+                material = SceneMaterial("bloom_halo", floatArrayOf(0.28f, 0.96f, 0.54f), emissive = floatArrayOf(0.14f, 0.48f, 0.28f), alpha = 0.26f, roughness = 1f)
+            })
         }
         root.addChild(crtScreenNode)
 

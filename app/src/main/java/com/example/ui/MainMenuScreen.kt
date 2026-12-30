@@ -1,53 +1,51 @@
 package com.example.ui
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.ViewInAr
-import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.game.GameSnapshot
 import com.example.ui.theme.BrassAmber
-import com.example.ui.theme.DampSurface
+import com.example.ui.theme.BrassBright
 import com.example.ui.theme.FridgeCyan
-import com.example.ui.theme.NightCharcoal
+import com.example.ui.theme.NeonGreen
 import com.example.ui.theme.Parchment
+import com.example.ui.theme.ParchmentMuted
 import com.example.ui.theme.WarningCrimson
 
 @Composable
@@ -61,174 +59,261 @@ fun MainMenuScreen(
     onAcceptWarning: () -> Unit,
     onResetCorrupted: () -> Unit
 ) {
+    val glowAnim = rememberInfiniteTransition(label = "menu_title_glow")
+    val flicker by glowAnim.animateFloat(
+        initialValue = 0.78f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(tween(2400), RepeatMode.Reverse),
+        label = "title_flicker"
+    )
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0x8806090F), Color(0x2806090F), Color(0xD8080C12))
+                    listOf(Color(0x9904070C), Color(0x1E06090F), Color(0xE005070B))
                 )
             )
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 24.dp, vertical = 20.dp)
+            .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
+        // Upper atmospheric signboard over live rain 3D shop
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 36.dp),
+                .padding(top = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Box(
+                modifier = Modifier
+                    .background(Color(0x70140E0A), RoundedCornerShape(999.dp))
+                    .border(1.dp, NeonGreen.copy(alpha = 0.45f * flicker), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 14.dp, vertical = 5.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = ShopIcons.Bell,
+                        contentDescription = null,
+                        tint = NeonGreen.copy(alpha = flicker),
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = "شیفت شبانه • بدهی ۷۰۰۰ سکه",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = NeonGreen.copy(alpha = 0.92f * flicker)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
             Text(
                 text = "شیفت هفتم",
-                style = MaterialTheme.typography.displaySmall,
-                color = BrassAmber
+                style = MaterialTheme.typography.displayLarge.copy(
+                    shadow = Shadow(
+                        color = BrassAmber.copy(alpha = 0.65f * flicker),
+                        offset = Offset(0f, 4f),
+                        blurRadius = 22f
+                    )
+                ),
+                color = BrassBright
             )
-            Spacer(Modifier.height(6.dp))
+
+            Spacer(Modifier.height(4.dp))
+
             Text(
-                text = "جاده‌ی کوهستانی • ۷ شب • بدهی ۷۰۰۰ سکه",
+                text = "مغازه‌ی جاده‌ی کوهستانی • ۷ شب بقا • ۱۰ پایان",
                 style = MaterialTheme.typography.bodyMedium,
-                color = Parchment.copy(alpha = 0.85f)
+                color = Parchment.copy(alpha = 0.86f),
+                textAlign = TextAlign.Center
             )
         }
 
-        Surface(
-            color = DampSurface,
-            shape = RoundedCornerShape(22.dp),
-            border = BorderStroke(1.dp, BrassAmber.copy(alpha = 0.35f)),
+        // Bottom tactile aged wood & brass button dock
+        WoodBrassPanel(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .widthIn(max = 460.dp)
-                .padding(bottom = 12.dp)
+                .padding(bottom = 8.dp),
+            contentPadding = PaddingValues(18.dp)
         ) {
             Column(
-                modifier = Modifier.padding(18.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (snapshot.hasContinueSave) {
-                    Button(
+                    BrassActionButton(
+                        text = "ادامه‌ی شیفت (شب ${toPersianDigits(snapshot.night.toString())})",
                         onClick = onContinue,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 52.dp)
-                            .testTag("menu_continue_button"),
-                        colors = ButtonDefaults.buttonColors(containerColor = BrassAmber),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = "ادامه")
-                        Spacer(Modifier.width(8.dp))
-                        Text("ادامه (شب ${toPersianDigits(snapshot.night.toString())})", style = MaterialTheme.typography.labelLarge)
-                    }
+                        icon = ShopIcons.PlayArrow,
+                        accentColor = BrassBright,
+                        primary = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        testTag = "menu_continue_button"
+                    )
                 }
 
-                Button(
+                BrassActionButton(
+                    text = "بازی تازه",
                     onClick = onNewGame,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .testTag("menu_new_game_button"),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (snapshot.hasContinueSave) Color(0xFF283444) else BrassAmber,
-                        contentColor = if (snapshot.hasContinueSave) Parchment else Color(0xFF1A1206)
-                    ),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = "بازی تازه")
-                    Spacer(Modifier.width(8.dp))
-                    Text("بازی تازه", style = MaterialTheme.typography.labelLarge)
-                }
+                    icon = ShopIcons.Refresh,
+                    accentColor = BrassAmber,
+                    primary = !snapshot.hasContinueSave,
+                    modifier = Modifier.fillMaxWidth(),
+                    testTag = "menu_new_game_button"
+                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedButton(
+                    BrassActionButton(
+                        text = "پایان‌ها (${toPersianDigits(snapshot.endingsUnlocked.size.toString())}/۱۰)",
                         onClick = onOpenEndings,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("menu_endings_button"),
-                        border = BorderStroke(1.dp, FridgeCyan.copy(alpha = 0.55f)),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(Icons.Rounded.AutoAwesome, contentDescription = "پایان‌ها", tint = FridgeCyan)
-                        Spacer(Modifier.width(6.dp))
-                        Text("پایان‌ها (${toPersianDigits(snapshot.endingsUnlocked.size.toString())}/۱۰)", color = Parchment)
-                    }
+                        icon = ShopIcons.SparkStar,
+                        accentColor = FridgeCyan,
+                        primary = false,
+                        minHeight = 50.dp,
+                        modifier = Modifier.weight(1f),
+                        testTag = "menu_endings_button"
+                    )
 
-                    OutlinedButton(
+                    BrassActionButton(
+                        text = "تنظیمات",
                         onClick = onOpenSettings,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("menu_settings_button"),
-                        border = BorderStroke(1.dp, BrassAmber.copy(alpha = 0.45f)),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(Icons.Rounded.Settings, contentDescription = "تنظیمات", tint = BrassAmber)
-                        Spacer(Modifier.width(6.dp))
-                        Text("تنظیمات", color = Parchment)
-                    }
+                        icon = ShopIcons.SettingsGear,
+                        accentColor = BrassAmber,
+                        primary = false,
+                        minHeight = 50.dp,
+                        modifier = Modifier.weight(1f),
+                        testTag = "menu_settings_button"
+                    )
                 }
 
-                TextButton(
+                NeonTerminalButton(
+                    text = "نمایش مدل‌ها و انیمیشن‌ها",
                     onClick = onOpenModelViewer,
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .heightIn(min = 48.dp)
-                        .testTag("menu_model_viewer_button")
+                    icon = ShopIcons.ModelCube,
+                    active = false,
+                    minHeight = 48.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                    testTag = "menu_model_viewer_button"
+                )
+            }
+        }
+    }
+
+    // Content warning modal styled as aged wood & crimson brass plaque
+    if (snapshot.showWarningModal) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xD804060A))
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(22.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            WoodBrassPanel(
+                accentBorder = WarningCrimson,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 440.dp),
+                contentPadding = PaddingValues(22.dp)
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(Icons.Rounded.ViewInAr, contentDescription = "نمایش مدل‌ها", tint = FridgeCyan)
-                    Spacer(Modifier.width(6.dp))
-                    Text("نمایش مدل‌ها (منوی توسعه)", color = FridgeCyan)
+                    Icon(
+                        imageVector = ShopIcons.WarningSkull,
+                        contentDescription = "هشدار",
+                        tint = WarningCrimson,
+                        modifier = Modifier.size(38.dp)
+                    )
+                    Text(
+                        text = "هشدار محتوای ترسناک",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = WarningCrimson,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "«شیفت هفتم» شامل صحنه‌های ترسناک، جامپ‌اسکر ناگهانی، صداهای دلهره‌آور و چشمک نور است.\nدر بخش تنظیمات می‌توانید شدت ترس را کم کرده و کاهش نور چشمک‌زن را فعال کنید.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Parchment.copy(alpha = 0.92f),
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    BrassActionButton(
+                        text = "متوجه شدم",
+                        onClick = onAcceptWarning,
+                        icon = ShopIcons.CheckSeal,
+                        accentColor = BrassAmber,
+                        primary = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        testTag = "accept_warning_button"
+                    )
                 }
             }
         }
     }
 
-    if (snapshot.showWarningModal) {
-        AlertDialog(
-            onDismissRequest = {},
-            containerColor = NightCharcoal,
-            icon = { Icon(Icons.Rounded.Warning, contentDescription = "هشدار", tint = WarningCrimson) },
-            title = { Text("هشدار محتوای ترسناک", color = Parchment) },
-            text = {
-                Text(
-                    "«شیفت هفتم» شامل صحنه‌های ترسناک، جامپ‌اسکر ناگهانی، صداهای دلهره‌آور و چشمک نور است.\nدر بخش تنظیمات می‌توانید شدت ترس را کم کرده و کاهش نور چشمک‌زن را فعال کنید.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Parchment.copy(alpha = 0.9f),
-                    textAlign = TextAlign.Start
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = onAcceptWarning,
-                    colors = ButtonDefaults.buttonColors(containerColor = BrassAmber),
-                    modifier = Modifier.testTag("accept_warning_button")
-                ) {
-                    Text("متوجه شدم")
-                }
-            }
-        )
-    }
-
+    // Corrupted save recovery modal
     if (snapshot.saveCorrupted) {
-        AlertDialog(
-            onDismissRequest = {},
-            containerColor = NightCharcoal,
-            title = { Text("ذخیره‌ی بازی آسیب دیده", color = WarningCrimson) },
-            text = {
-                Text(
-                    "فایل ذخیره‌ی قبلی خوانده نشد. برای جلوگیری از بروز خطا می‌توانید بازی تازه را شروع کنید.",
-                    color = Parchment
-                )
-            },
-            confirmButton = {
-                Button(onClick = onResetCorrupted, colors = ButtonDefaults.buttonColors(containerColor = BrassAmber)) {
-                    Text("شروع بازی تازه")
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xDD04060A))
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(22.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            WoodBrassPanel(
+                accentBorder = WarningCrimson,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 440.dp),
+                contentPadding = PaddingValues(22.dp)
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        imageVector = ShopIcons.DamageCrack,
+                        contentDescription = "آسیب‌دیده",
+                        tint = WarningCrimson,
+                        modifier = Modifier.size(34.dp)
+                    )
+                    Text(
+                        text = "ذخیره‌ی بازی آسیب دیده",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = WarningCrimson
+                    )
+                    Text(
+                        text = "فایل ذخیره‌ی قبلی خوانده نشد. برای جلوگیری از بروز خطا می‌توانید بازی تازه را شروع کنید.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ParchmentMuted,
+                        textAlign = TextAlign.Center
+                    )
+                    BrassActionButton(
+                        text = "شروع بازی تازه",
+                        onClick = onResetCorrupted,
+                        icon = ShopIcons.Refresh,
+                        accentColor = BrassAmber,
+                        primary = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        testTag = "corrupted_reset_button"
+                    )
                 }
             }
-        )
+        }
     }
 }
 

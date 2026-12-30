@@ -47,6 +47,8 @@ class GameRenderer(private val stateMachine: GameStateMachine) : GLSurfaceView.R
     private var uMvp = -1; private var uModel = -1; private var uNormalMat = -1
     private var uBaseColor = -1; private var uEmissive = -1; private var uAlpha = -1
     private var uRoughness = -1; private var uWarpAmp = -1; private var uTex = -1
+    private var uNormalMap = -1; private var uRoughMap = -1; private var uUsePbrMaps = -1
+    private var uShadowPos = -1; private var uShadowRadius = -1
     private var uTime = -1; private var uCameraPos = -1; private var uCameraDir = -1
     private var uFlashlightOn = -1; private var uAmbient = -1
     private var uFogColor = -1; private var uFogDensity = -1
@@ -58,18 +60,24 @@ class GameRenderer(private val stateMachine: GameStateMachine) : GLSurfaceView.R
     private var currentQuality = GraphicsQuality.MEDIUM
     private var initialized = false
 
+    private fun texSizeFor(q: GraphicsQuality): Int = when (q) {
+        GraphicsQuality.LOW -> 128
+        GraphicsQuality.MEDIUM -> 256
+        GraphicsQuality.HIGH -> 512
+    }
+
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES30.glEnable(GLES30.GL_DEPTH_TEST)
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
-        GLES30.glClearColor(0.04f, 0.055f, 0.08f, 1f)
+        GLES30.glClearColor(0.03f, 0.045f, 0.07f, 1f)
 
         shader = ShaderProgram(ShaderProgram.MAIN_VERTEX, ShaderProgram.MAIN_FRAGMENT)
         bindUniforms()
 
         val q = stateMachine.snapshot.value.settings.graphicsQuality
         currentQuality = q
-        textures.initAll(if (q == GraphicsQuality.LOW) 0.5f else 1f)
+        textures.initAll(texSizeFor(q))
         itemFactory = ItemMeshFactory(meshCache)
         shop = ShopBuilder(meshCache, itemFactory).build()
         monsterBuilder = MonsterBuilder(meshCache)
@@ -86,6 +94,11 @@ class GameRenderer(private val stateMachine: GameStateMachine) : GLSurfaceView.R
         uRoughness = shader.uniform("uRoughness")
         uWarpAmp = shader.uniform("uWarpAmp")
         uTex = shader.uniform("uTex")
+        uNormalMap = shader.uniform("uNormalMap")
+        uRoughMap = shader.uniform("uRoughMap")
+        uUsePbrMaps = shader.uniform("uUsePbrMaps")
+        uShadowPos = shader.uniform("uShadowPos")
+        uShadowRadius = shader.uniform("uShadowRadius")
         uTime = shader.uniform("uTime")
         uCameraPos = shader.uniform("uCameraPos")
         uCameraDir = shader.uniform("uCameraDir")
@@ -123,7 +136,7 @@ class GameRenderer(private val stateMachine: GameStateMachine) : GLSurfaceView.R
         val snap = stateMachine.snapshot.value
         if (snap.settings.graphicsQuality != currentQuality) {
             currentQuality = snap.settings.graphicsQuality
-            textures.initAll(if (currentQuality == GraphicsQuality.LOW) 0.5f else 1f)
+            textures.initAll(texSizeFor(currentQuality))
         }
 
         camera.lookYaw = stateMachine.cameraYawLook
@@ -379,39 +392,50 @@ class GameRenderer(private val stateMachine: GameStateMachine) : GLSurfaceView.R
 
     private fun uploadShopLights(snap: GameSnapshot, camPos: Vec3, camDir: Vec3, endingId: Int?) {
         val flicker = if (snap.powerOut) 0.05f else if (snap.settings.reduceFlashing) 1f else {
-            if (sin(time * 17f) > 0.94f) 0.45f else 1f
+            if (sin(time * 17f) > 0.94f) 0.42f else 1f
         }
         val posArr = floatArrayOf(
-            0f, 2.3f, -0.5f,          // 0: warm pendant ceiling lamp
-            3.0f, 1.5f, 1.25f,        // 1: cold blue fridge light
-            1.4f, 1.35f, 4.9f,        // 2: green CRT computer glow
-            0f, 2.4f, -3.7f,          // 3: rainy neon doorway
-            -2.4f, 1.9f, 1.4f,        // 4: shelves dim bulb
-            0f, -1.6f, 4.9f           // 5: basement pulse
+            0f, 2.35f, -0.5f,         // 0: warm golden pendant ceiling lamp
+            3.0f, 1.5f, 1.25f,        // 1: cold icy blue fridge cooler light
+            1.4f, 1.35f, 4.9f,        // 2: neon green CRT computer glow
+            0f, 2.4f, -3.7f,          // 3: rainy storm blue doorway
+            -2.4f, 1.9f, 1.4f,        // 4: warm shelves tungsten bulb
+            0f, -1.6f, 4.9f           // 5: deep crimson basement pulse
         )
         val colArr = floatArrayOf(
-            1.65f * flicker, 1.18f * flicker, 0.65f * flicker,
-            0.35f, 0.95f, 1.35f,
-            0.32f, 1.25f, 0.58f,
-            0.65f, 0.88f, 1.28f,
-            0.78f * flicker, 0.65f * flicker, 0.48f * flicker,
-            1.15f, 0.28f, 0.24f
+            1.95f * flicker, 1.28f * flicker, 0.58f * flicker,
+            0.28f, 1.05f, 1.58f,
+            0.26f, 1.48f, 0.68f,
+            0.52f, 0.86f, 1.42f,
+            0.92f * flicker, 0.68f * flicker, 0.42f * flicker,
+            1.28f, 0.28f, 0.24f
         )
-        val radArr = floatArrayOf(5.8f, 3.6f, 3.5f, 4.8f, 4.2f, 5.2f)
+        val radArr = floatArrayOf(6.2f, 3.8f, 3.8f, 5.2f, 4.4f, 5.4f)
 
-        val amb = if (snap.powerOut) 0.06f else if (endingId in listOf(4, 8, 9)) 0.34f else 0.16f
+        val shadowPos = floatArrayOf(
+            0f, 0f, -0.55f,                                         // Counter soft contact shadow
+            3.5f, 0f, 1.25f,                                        // Fridge soft shadow
+            if (snap.customer != null) 0f else -2.95f, 0f, if (snap.customer != null) -1.65f else 1.4f // Active monster or shelves
+        )
+        val shadowRad = floatArrayOf(2.4f, 1.35f, 1.15f)
+
+        val amb = if (snap.powerOut) 0.055f else if (endingId in listOf(4, 8, 9)) 0.36f else 0.14f
         val fogCol = when (endingId) {
-            3 -> floatArrayOf(0.08f, 0.18f, 0.28f)
-            4, 9 -> floatArrayOf(0.14f, 0.18f, 0.24f)
-            else -> floatArrayOf(0.03f, 0.045f, 0.068f)
+            3 -> floatArrayOf(0.06f, 0.17f, 0.28f)
+            4, 9 -> floatArrayOf(0.16f, 0.20f, 0.26f)
+            else -> floatArrayOf(0.025f, 0.040f, 0.064f)
         }
+        val pbrEnabled = if (currentQuality == GraphicsQuality.LOW) 0.35f else 1.0f
+        GLES30.glUniform1f(uUsePbrMaps, pbrEnabled)
+        GLES30.glUniform3fv(uShadowPos, 3, shadowPos, 0)
+        GLES30.glUniform1fv(uShadowRadius, 3, shadowRad, 0)
         GLES30.glUniform1f(uTime, time)
         GLES30.glUniform3f(uCameraPos, camPos.x, camPos.y, camPos.z)
         GLES30.glUniform3f(uCameraDir, camDir.x, camDir.y, camDir.z)
         GLES30.glUniform1f(uFlashlightOn, if (snap.flashlightOn) 1f else 0f)
-        GLES30.glUniform3f(uAmbient, amb, amb * 1.05f, amb * 1.16f)
+        GLES30.glUniform3f(uAmbient, amb * 0.92f, amb * 1.02f, amb * 1.18f)
         GLES30.glUniform3f(uFogColor, fogCol[0], fogCol[1], fogCol[2])
-        GLES30.glUniform1f(uFogDensity, if (snap.powerOut) 0.24f else 0.11f)
+        GLES30.glUniform1f(uFogDensity, if (snap.powerOut) 0.23f else 0.105f)
         GLES30.glUniform1i(uLightCount, 6)
         GLES30.glUniform3fv(uLightPos, 6, posArr, 0)
         GLES30.glUniform3fv(uLightColor, 6, colArr, 0)
@@ -420,25 +444,30 @@ class GameRenderer(private val stateMachine: GameStateMachine) : GLSurfaceView.R
 
     private fun uploadStudioLights(camPos: Vec3, camDir: Vec3) {
         val posArr = floatArrayOf(
-            2.2f, 2.8f, 2.8f,
+            2.4f, 2.8f, 2.6f,
             -2.4f, 2.0f, 1.8f,
             0f, 2.6f, -2.6f,
             0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
         )
         val colArr = floatArrayOf(
-            1.6f, 1.45f, 1.2f,
-            0.55f, 0.95f, 1.35f,
-            0.95f, 0.55f, 0.45f,
+            1.85f, 1.48f, 1.05f,
+            0.48f, 0.98f, 1.48f,
+            0.95f, 0.52f, 0.42f,
             0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
         )
-        val radArr = floatArrayOf(6.5f, 5.5f, 5.5f, 1f, 1f, 1f)
+        val radArr = floatArrayOf(6.8f, 5.5f, 5.5f, 1f, 1f, 1f)
+        val shadowPos = floatArrayOf(0f, 0f, 0f, 99f, 0f, 0f, 99f, 0f, 0f)
+        val shadowRad = floatArrayOf(1.1f, 0.1f, 0.1f)
+        GLES30.glUniform1f(uUsePbrMaps, 1.0f)
+        GLES30.glUniform3fv(uShadowPos, 3, shadowPos, 0)
+        GLES30.glUniform1fv(uShadowRadius, 3, shadowRad, 0)
         GLES30.glUniform1f(uTime, time)
         GLES30.glUniform3f(uCameraPos, camPos.x, camPos.y, camPos.z)
         GLES30.glUniform3f(uCameraDir, camDir.x, camDir.y, camDir.z)
         GLES30.glUniform1f(uFlashlightOn, 0f)
-        GLES30.glUniform3f(uAmbient, 0.28f, 0.30f, 0.34f)
-        GLES30.glUniform3f(uFogColor, 0.06f, 0.075f, 0.10f)
-        GLES30.glUniform1f(uFogDensity, 0.06f)
+        GLES30.glUniform3f(uAmbient, 0.28f, 0.30f, 0.35f)
+        GLES30.glUniform3f(uFogColor, 0.055f, 0.07f, 0.095f)
+        GLES30.glUniform1f(uFogDensity, 0.055f)
         GLES30.glUniform1i(uLightCount, 3)
         GLES30.glUniform3fv(uLightPos, 6, posArr, 0)
         GLES30.glUniform3fv(uLightColor, 6, colArr, 0)
@@ -447,8 +476,13 @@ class GameRenderer(private val stateMachine: GameStateMachine) : GLSurfaceView.R
 
     private fun uploadScareLights(camPos: Vec3, camDir: Vec3, flash: Float) {
         val posArr = floatArrayOf(0f, 1.8f, 0.9f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f)
-        val colArr = floatArrayOf(2.4f + flash, 0.55f, 0.45f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f)
+        val colArr = floatArrayOf(2.6f + flash, 0.52f, 0.42f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f)
         val radArr = floatArrayOf(4.2f, 1f, 1f, 1f, 1f, 1f)
+        val shadowPos = floatArrayOf(99f, 0f, 0f, 99f, 0f, 0f, 99f, 0f, 0f)
+        val shadowRad = floatArrayOf(0.1f, 0.1f, 0.1f)
+        GLES30.glUniform1f(uUsePbrMaps, 1.0f)
+        GLES30.glUniform3fv(uShadowPos, 3, shadowPos, 0)
+        GLES30.glUniform1fv(uShadowRadius, 3, shadowRad, 0)
         GLES30.glUniform1f(uTime, time)
         GLES30.glUniform3f(uCameraPos, camPos.x, camPos.y, camPos.z)
         GLES30.glUniform3f(uCameraDir, camDir.x, camDir.y, camDir.z)
@@ -466,7 +500,7 @@ class GameRenderer(private val stateMachine: GameStateMachine) : GLSurfaceView.R
         node.drawRecursive(
             shader, textures, vpMatrix, mvpScratch, normalMatScratch, invScratch,
             uMvp, uModel, uNormalMat, uBaseColor, uEmissive, uAlpha, uRoughness, uWarpAmp, uTex,
-            transparentPass
+            uNormalMap, uRoughMap, transparentPass
         )
     }
 

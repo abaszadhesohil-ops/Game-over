@@ -259,6 +259,12 @@ class AudioEngine {
                 val env = sin(p * PI.toFloat())
                 ((Random.nextFloat() * 2f - 1f) * 0.16f + sin(t * sweep * twoPi) * 0.07f) * env
             }
+            "ui_click" -> {
+                val env = exp(-t * 85f)
+                val body = sin(t * 280f * twoPi) * 0.14f + sin(t * 1420f * twoPi) * 0.08f
+                val snap = (Random.nextFloat() * 2f - 1f) * 0.10f * exp(-t * 130f)
+                (body + snap) * env
+            }
             "jumpscare" -> {
                 // Dissonant sudden scream with safe ceiling
                 val env = if (t < 0.03f) t / 0.03f else exp(-(t - 0.03f) * 2.2f)
@@ -286,6 +292,7 @@ class AudioEngine {
             "fridge_suck" -> 0.35f
             "computer_beep" -> 0.2f
             "computer_key" -> 0.08f
+            "ui_click" -> 0.06f
             "coin" -> 0.35f
             "radio" -> 1.1f
             "jumpscare" -> 0.85f

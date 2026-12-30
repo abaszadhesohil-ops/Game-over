@@ -182,6 +182,11 @@ class GameStateMachine(private val context: Context) {
         statusTimer = duration
     }
 
+    fun uiClick(heavy: Boolean = false) {
+        audio.play("ui_click")
+        vibrate(if (heavy) 24L else 12L)
+    }
+
     private fun update(dt: Float) {
         if (cameraShakeTimer > 0f) {
             cameraShakeTimer = (cameraShakeTimer - dt).coerceAtLeast(0f)
