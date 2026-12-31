@@ -459,6 +459,36 @@ fun SettingsOverlay(snapshot: GameSnapshot, vm: GameStateMachine) {
                     }
                 }
 
+                Text("جهت صفحه:", style = MaterialTheme.typography.labelLarge, color = Parchment)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    BrassActionButton(
+                        text = "عمودی",
+                        onClick = {
+                            vm.uiClick()
+                            vm.updateSettings(s.copy(landscapeMode = false))
+                        },
+                        icon = ShopIcons.RotateScreen,
+                        accentColor = if (!s.landscapeMode) NeonGreen else BrassTarnished,
+                        primary = !s.landscapeMode,
+                        minHeight = 48.dp,
+                        modifier = Modifier.weight(1f),
+                        testTag = "orientation_portrait_btn"
+                    )
+                    BrassActionButton(
+                        text = "افقی",
+                        onClick = {
+                            vm.uiClick()
+                            vm.updateSettings(s.copy(landscapeMode = true))
+                        },
+                        icon = ShopIcons.RotateScreen,
+                        accentColor = if (s.landscapeMode) NeonGreen else BrassTarnished,
+                        primary = s.landscapeMode,
+                        minHeight = 48.dp,
+                        modifier = Modifier.weight(1f),
+                        testTag = "orientation_landscape_btn"
+                    )
+                }
+
                 Text("شدت ترس: ${toPersianDigits((s.scareIntensity * 100).toInt().toString())}٪", color = Parchment)
                 Slider(
                     value = s.scareIntensity,
@@ -522,6 +552,16 @@ fun SettingsOverlay(snapshot: GameSnapshot, vm: GameStateMachine) {
                         modifier = Modifier.testTag("toggle_vibration")
                     )
                 }
+
+                NeonTerminalButton(
+                    text = "بروزرسانی و محافظت دستاوردها",
+                    onClick = { vm.uiClick(); vm.openUpdatePanel() },
+                    icon = ShopIcons.ShieldLock,
+                    active = true,
+                    minHeight = 48.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                    testTag = "settings_update_backup_btn"
+                )
 
                 BrassActionButton(
                     text = "بستن و ذخیره",

@@ -488,4 +488,75 @@ object ShopIcons {
             stroke({ moveTo(15f, 12f); lineTo(4.5f, 12f) })
         }
     }
+
+    val RotateScreen: ImageVector by lazy {
+        outlineIcon("ShopRotateScreen") {
+            stroke({
+                moveTo(4f, 11f); lineTo(4f, 18f); lineTo(15f, 18f); lineTo(15f, 11f); close()
+            }, strokeWidth = 1.7f)
+            stroke({
+                moveTo(10f, 5.5f)
+                arcTo(6.5f, 6.5f, 0f, false, true, 19.5f, 11.5f)
+            }, strokeWidth = 1.7f)
+            stroke({
+                moveTo(17.5f, 8.8f); lineTo(19.6f, 11.8f); lineTo(21.4f, 8.6f)
+            }, strokeWidth = 1.7f)
+        }
+    }
+
+    val CompassMove: ImageVector by lazy {
+        outlineIcon("ShopCompassMove") {
+            stroke({
+                moveTo(12f, 3f)
+                arcTo(9f, 9f, 0f, true, true, 11.99f, 3f)
+                close()
+            })
+            stroke({
+                moveTo(9f, 15f); lineTo(10.8f, 9.8f); lineTo(15.5f, 8.5f); lineTo(13.2f, 13.5f); close()
+            }, strokeWidth = 1.55f)
+            filled({
+                moveTo(12f, 11.2f)
+                arcTo(0.8f, 0.8f, 0f, true, true, 11.99f, 11.2f)
+                close()
+            })
+        }
+    }
+
+    val ShieldLock: ImageVector by lazy {
+        outlineIcon("ShopShieldLock") {
+            stroke({
+                moveTo(12f, 2.8f)
+                lineTo(19.5f, 6f)
+                lineTo(18.6f, 13.8f)
+                quadTo(16.8f, 18.6f, 12f, 21.2f)
+                quadTo(7.2f, 18.6f, 5.4f, 13.8f)
+                lineTo(4.5f, 6f)
+                close()
+            })
+            stroke({
+                moveTo(9.5f, 11.5f); lineTo(14.5f, 11.5f); lineTo(14.5f, 15.8f); lineTo(9.5f, 15.8f); close()
+            }, strokeWidth = 1.5f)
+            stroke({
+                moveTo(10.3f, 11.5f); lineTo(10.3f, 9.8f)
+                arcTo(1.7f, 1.7f, 0f, false, true, 13.7f, 9.8f)
+                lineTo(13.7f, 11.5f)
+            }, strokeWidth = 1.5f)
+        }
+    }
+
+    val ExportBackup: ImageVector by lazy {
+        outlineIcon("ShopExportBackup") {
+            stroke({ moveTo(12f, 4f); lineTo(12f, 14.8f) })
+            stroke({ moveTo(8.2f, 11f); lineTo(12f, 14.8f); lineTo(15.8f, 11f) })
+            stroke({ moveTo(4.5f, 16.5f); lineTo(4.5f, 19.5f); lineTo(19.5f, 19.5f); lineTo(19.5f, 16.5f) })
+        }
+    }
+
+    val ImportRestore: ImageVector by lazy {
+        outlineIcon("ShopImportRestore") {
+            stroke({ moveTo(12f, 14.8f); lineTo(12f, 4f) })
+            stroke({ moveTo(8.2f, 7.8f); lineTo(12f, 4f); lineTo(15.8f, 7.8f) })
+            stroke({ moveTo(4.5f, 16.5f); lineTo(4.5f, 19.5f); lineTo(19.5f, 19.5f); lineTo(19.5f, 16.5f) })
+        }
+    }
 }

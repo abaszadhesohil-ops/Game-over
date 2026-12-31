@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import com.example.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -35,7 +36,11 @@ class GameStateMachine(private val context: Context) {
     private var tickJob: Job? = null
     private var eventJob: Job? = null
 
-    private var saveData: SaveData = saveManager.load()
+    private val initialLoad: SaveLoadResult = saveManager.load(
+        currentVersionCode = BuildConfig.VERSION_CODE,
+        currentVersionName = BuildConfig.VERSION_NAME
+    )
+    private var saveData: SaveData = initialLoad.saveData
     private val stock = mutableMapOf<String, Int>()
     private val heldItems = mutableListOf<HeldItem>()
     private var nextHeldUid = 1L
@@ -69,9 +74,29 @@ class GameStateMachine(private val context: Context) {
     private var diaryOpen = false
     private var settingsOpen = false
     private var endingsGalleryOpen = false
-    private var statusBanner = ""
+    private var updatePanelOpen = false
+    private var updateStatus = UpdateBackupStatus(
+        appVersionName = BuildConfig.VERSION_NAME,
+        appVersionCode = BuildConfig.VERSION_CODE,
+        saveSchemaVersion = SaveManager.CURRENT_SAVE_VERSION,
+        upgradedFromVersionName = initialLoad.upgradedFromVersionName,
+        migratedFromOldSchema = initialLoad.migratedFromV1,
+        restoredFromBackup = initialLoad.restoredFromBackup,
+        lastBackupTimeMs = initialLoad.lastBackupTimeMs,
+        vaultProtected = true,
+        statusMessage = when {
+            initialLoad.upgradedFromVersionName != null ->
+                "بروزرسانی از نسخه ${initialLoad.upgradedFromVersionName} انجام شد! دستاوردها حفظ شدند."
+            initialLoad.migratedFromV1 ->
+                "ذخیره‌ی قدیمی با موفقیت ارتقا یافت و دستاوردها حفظ شدند."
+            initialLoad.restoredFromBackup ->
+                "ذخیره‌ی اصلی از نسخه‌ی پشتیبان بازیابی شد و دستاوردها حفظ شدند."
+            else -> ""
+        }
+    )
+    private var statusBanner = updateStatus.statusMessage
     private var statusIsWarning = false
-    private var statusTimer = 0f
+    private var statusTimer = if (updateStatus.statusMessage.isNotEmpty()) 6f else 0f
     private var smallEventBanner = ""
     private var smallEventTimer = 0f
     private var nightResults: NightResults? = null
@@ -373,7 +398,7 @@ class GameStateMachine(private val context: Context) {
         }
 
         // Customer timers & special checks
-        val pausePatience = computerOpen || diaryOpen || settingsOpen || endingsGalleryOpen
+        val pausePatience = computerOpen || diaryOpen || settingsOpen || endingsGalleryOpen || updatePanelOpen
         customers.tickTimers(
             dt = dt,
             pausePatience = pausePatience,
@@ -458,7 +483,8 @@ class GameStateMachine(private val context: Context) {
             trust = trust,
             damage = damage,
             sanity = sanity.sanity,
-            coins = economy.coins
+            coins = economy.coins,
+            bestCoins = maxOf(saveData.bestCoins, economy.coins)
         )
         saveManager.save(saveData)
 
@@ -545,18 +571,18 @@ class GameStateMachine(private val context: Context) {
         endingFlags = EndingProgressFlags()
         activeBanishesThisRun = 0
         initDefaultStock()
-        saveData = saveData.copy(
-            night = 1,
-            coins = EconomySystem.STARTING_COINS,
-            sanity = 100,
-            damage = 0,
-            trust = 50,
-            diaryPagesUnlocked = emptySet(),
-            hasBasementKey = false,
-            banishedCount = 0,
-            totalServed = 0,
-            hasActiveContinue = true
+        val preserved = saveManager.mergeWithVault(
+            saveData.copy(
+                night = 1,
+                coins = EconomySystem.STARTING_COINS,
+                sanity = 100,
+                damage = 0,
+                trust = 50,
+                hasBasementKey = false,
+                hasActiveContinue = true
+            )
         )
+        saveData = preserved
         saveManager.save(saveData)
         beginNightIntro(1)
     }
@@ -859,8 +885,13 @@ class GameStateMachine(private val context: Context) {
             trust = (trust + 7).coerceAtMost(100)
             sanity.change(4)
             customers.completeHappy(isServed = true)
+            saveData = saveData.copy(
+                totalServed = saveData.totalServed + 1,
+                bestCoins = maxOf(saveData.bestCoins, economy.coins),
+                hasBasementKey = saveData.hasBasementKey || m.id == 8
+            )
+            saveManager.save(saveData)
             if (m.id == 8) {
-                saveData = saveData.copy(hasBasementKey = true)
                 showBanner("+$earned سکه! سگ خندان کلید زیرزمین را به تو داد!", false, 4f)
             } else {
                 showBanner("+$earned سکه! سفارش درست تحویل داده شد.")
@@ -882,6 +913,8 @@ class GameStateMachine(private val context: Context) {
         val toConsume = heldItems.firstOrNull { it.itemId == "salt" } ?: heldItems.firstOrNull { it.itemId == "mirror" }
         if (toConsume != null) heldItems.remove(toConsume)
         activeBanishesThisRun++
+        saveData = saveData.copy(banishedCount = saveData.banishedCount + 1)
+        saveManager.save(saveData)
         customers.completeHappy(isServed = false)
         showBanner("${m.name} با نمک و آینه رانده شد!")
         _snapshot.value = buildSnapshot()
@@ -901,6 +934,11 @@ class GameStateMachine(private val context: Context) {
             trust = (trust + 8).coerceAtMost(100)
             sanity.change(6)
             customers.completeHappy(isServed = true)
+            saveData = saveData.copy(
+                totalServed = saveData.totalServed + 1,
+                bestCoins = maxOf(saveData.bestCoins, economy.coins)
+            )
+            saveManager.save(saveData)
             showBanner("درست تشخیص دادی! ${m.name} رد شد (+$earned سکه).")
         } else {
             trust = (trust - 4).coerceAtLeast(0)
@@ -1001,6 +1039,93 @@ class GameStateMachine(private val context: Context) {
         _snapshot.value = buildSnapshot()
     }
 
+    fun openUpdatePanel() {
+        settingsOpen = false
+        endingsGalleryOpen = false
+        updatePanelOpen = true
+        updateStatus = updateStatus.copy(
+            appVersionName = BuildConfig.VERSION_NAME,
+            appVersionCode = BuildConfig.VERSION_CODE,
+            lastBackupTimeMs = saveManager.lastBackupTimeMs
+        )
+        _snapshot.value = buildSnapshot()
+    }
+
+    fun closeUpdatePanel() {
+        updatePanelOpen = false
+        _snapshot.value = buildSnapshot()
+    }
+
+    fun runUpdateProtectionCheck() {
+        updateStatus = saveManager.verifyAndCreateProtectedSnapshot(
+            current = saveData.copy(
+                coins = if (mode == GameMode.PLAYING || mode == GameMode.PAUSE) economy.coins else saveData.coins,
+                sanity = if (mode == GameMode.PLAYING || mode == GameMode.PAUSE) sanity.sanity else saveData.sanity,
+                damage = if (mode == GameMode.PLAYING || mode == GameMode.PAUSE) damage else saveData.damage,
+                trust = if (mode == GameMode.PLAYING || mode == GameMode.PAUSE) trust else saveData.trust,
+                bestCoins = maxOf(saveData.bestCoins, economy.coins)
+            ),
+            versionCode = BuildConfig.VERSION_CODE,
+            versionName = BuildConfig.VERSION_NAME
+        )
+        saveData = saveManager.mergeWithVault(saveData)
+        _snapshot.value = buildSnapshot()
+    }
+
+    fun exportBackupJson(): String {
+        val currentSnapshotSave = saveData.copy(
+            coins = if (mode == GameMode.PLAYING || mode == GameMode.PAUSE) economy.coins else saveData.coins,
+            sanity = if (mode == GameMode.PLAYING || mode == GameMode.PAUSE) sanity.sanity else saveData.sanity,
+            damage = if (mode == GameMode.PLAYING || mode == GameMode.PAUSE) damage else saveData.damage,
+            trust = if (mode == GameMode.PLAYING || mode == GameMode.PAUSE) trust else saveData.trust,
+            bestCoins = maxOf(saveData.bestCoins, economy.coins)
+        )
+        return saveManager.exportBackupJson(
+            data = currentSnapshotSave,
+            versionCode = BuildConfig.VERSION_CODE,
+            versionName = BuildConfig.VERSION_NAME
+        )
+    }
+
+    fun importBackupJson(raw: String) {
+        val result = saveManager.importAndMergeBackupJson(
+            raw = raw,
+            current = saveData,
+            currentVersionCode = BuildConfig.VERSION_CODE,
+            currentVersionName = BuildConfig.VERSION_NAME
+        )
+        result.onSuccess { merged ->
+            saveData = merged
+            currentNight = merged.night.coerceIn(1, 7)
+            economy.loadCoins(merged.coins)
+            sanity.set(merged.sanity)
+            damage = merged.damage
+            trust = merged.trust
+            updateStatus = updateStatus.copy(
+                lastBackupTimeMs = saveManager.lastBackupTimeMs,
+                vaultProtected = true,
+                statusMessage = "پشتیبان با موفقیت بازیابی و ادغام شد! دستاوردهای قبلی و جدید هر دو حفظ شدند.",
+                isError = false
+            )
+            showBanner("دستاوردها از فایل پشتیبان بازیابی شدند!")
+        }.onFailure { err ->
+            updateStatus = updateStatus.copy(
+                statusMessage = err.message ?: "خطا در بازیابی فایل پشتیبان.",
+                isError = true
+            )
+        }
+        _snapshot.value = buildSnapshot()
+    }
+
+    fun reportBackupMessage(message: String, isError: Boolean) {
+        updateStatus = updateStatus.copy(
+            lastBackupTimeMs = saveManager.lastBackupTimeMs,
+            statusMessage = message,
+            isError = isError
+        )
+        _snapshot.value = buildSnapshot()
+    }
+
     fun replayEnding(endingId: Int) {
         val def = data.endingsById[endingId] ?: return
         endingsGalleryOpen = false
@@ -1036,6 +1161,7 @@ class GameStateMachine(private val context: Context) {
         diaryOpen = false
         settingsOpen = false
         endingsGalleryOpen = false
+        updatePanelOpen = false
         mode = GameMode.MENU
         _snapshot.value = buildSnapshot()
     }
@@ -1043,6 +1169,7 @@ class GameStateMachine(private val context: Context) {
     fun openModelViewer() {
         modeBeforeViewer = mode
         settingsOpen = false
+        updatePanelOpen = false
         mode = GameMode.MODEL_VIEWER
         _snapshot.value = buildSnapshot()
     }
@@ -1146,6 +1273,11 @@ class GameStateMachine(private val context: Context) {
             diaryOpen = diaryOpen,
             settingsOpen = settingsOpen,
             endingsGalleryOpen = endingsGalleryOpen,
+            updatePanelOpen = updatePanelOpen,
+            updateStatus = updateStatus,
+            totalServed = saveData.totalServed,
+            banishedCount = saveData.banishedCount,
+            bestCoins = maxOf(saveData.bestCoins, economy.coins),
             statusBanner = statusBanner,
             statusIsWarning = statusIsWarning,
             tutorialHint = tutorial,

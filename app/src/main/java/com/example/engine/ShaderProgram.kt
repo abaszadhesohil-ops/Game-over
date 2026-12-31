@@ -103,7 +103,7 @@ class ShaderProgram(vertexSrc: String, fragmentSrc: String) {
 
             vec3 perturbNormal(vec3 N, vec3 p, vec2 uv) {
                 vec3 mapN = texture(uNormalMap, uv).xyz * 2.0 - 1.0;
-                mapN.xy *= 0.85;
+                mapN.xy *= 1.38;
                 vec3 q1 = dFdx(p);
                 vec3 q2 = dFdy(p);
                 vec2 st1 = dFdx(uv);
@@ -117,15 +117,19 @@ class ShaderProgram(vertexSrc: String, fragmentSrc: String) {
 
             void main() {
                 vec4 texSample = texture(uTex, vUv);
-                vec3 albedo = texSample.rgb * uBaseColor;
+                vec3 albedo = pow(max(texSample.rgb * uBaseColor, vec3(0.001)), vec3(1.06)) * 1.12;
                 vec3 N = normalize(vNormal);
                 if (!gl_FrontFacing) N = -N;
+                float microAo = 1.0;
                 if (uUsePbrMaps > 0.5 && uAlpha > 0.96) {
+                    vec3 rawMapN = texture(uNormalMap, vUv).xyz * 2.0 - 1.0;
+                    // Crevice micro-occlusion from normal slope & high-frequency depth
+                    microAo = clamp(0.68 + 0.36 * rawMapN.z, 0.55, 1.05);
                     N = perturbNormal(N, vWorldPos, vUv);
                 }
 
                 float roughSample = uUsePbrMaps > 0.5 ? texture(uRoughMap, vUv).r : uRoughness;
-                float rough = clamp(mix(uRoughness, roughSample, uUsePbrMaps * 0.72), 0.08, 0.98);
+                float rough = clamp(mix(uRoughness, roughSample, uUsePbrMaps * 0.85), 0.06, 0.96);
                 vec3 V = normalize(uCameraPos - vWorldPos);
 
                 // Analytical soft contact shadows on floor and low surfaces
@@ -134,13 +138,15 @@ class ShaderProgram(vertexSrc: String, fragmentSrc: String) {
                     for (int s = 0; s < 3; s++) {
                         float d = length(vWorldPos.xz - uShadowPos[s].xz);
                         float sr = max(uShadowRadius[s], 0.15);
-                        shadowFactor *= mix(0.32, 1.0, smoothstep(sr * 0.25, sr * 1.15, d));
+                        shadowFactor *= mix(0.28, 1.0, smoothstep(sr * 0.22, sr * 1.18, d));
                     }
                 }
 
-                vec3 color = albedo * uAmbient * shadowFactor + uEmissive;
-                float specPower = mix(112.0, 10.0, rough);
-                float specStrength = mix(0.85, 0.06, rough);
+                vec3 color = albedo * uAmbient * shadowFactor * microAo + uEmissive;
+                float specPower = mix(148.0, 12.0, rough);
+                float specStrength = mix(1.05, 0.05, rough);
+                // Wet/glossy clearcoat sheen boost on damp wood, wet coats, brass, and glass
+                float wetBoost = smoothstep(0.36, 0.10, rough) * 0.42;
 
                 for (int i = 0; i < 6; i++) {
                     if (i >= uLightCount) break;
@@ -150,8 +156,9 @@ class ShaderProgram(vertexSrc: String, fragmentSrc: String) {
                     float atten = 1.0 / (1.0 + (dist * dist) / max(uLightRadius[i] * uLightRadius[i], 0.05));
                     float diff = max(dot(N, L), 0.0);
                     vec3 H = normalize(L + V);
-                    float spec = pow(max(dot(N, H), 0.0), specPower) * specStrength;
-                    color += (albedo * diff * shadowFactor + vec3(spec)) * uLightColor[i] * atten;
+                    float ndh = max(dot(N, H), 0.0);
+                    float spec = pow(ndh, specPower) * specStrength + pow(ndh, 64.0) * wetBoost;
+                    color += (albedo * diff * shadowFactor * microAo + vec3(spec)) * uLightColor[i] * atten;
                 }
 
                 // Flashlight spotlight cone from camera
@@ -161,21 +168,23 @@ class ShaderProgram(vertexSrc: String, fragmentSrc: String) {
                     vec3 dir = toFrag / max(dist, 0.001);
                     float theta = dot(dir, normalize(uCameraDir));
                     float spot = smoothstep(0.75, 0.94, theta);
-                    float atten = 1.0 / (1.0 + dist * dist * 0.12);
+                    float atten = 1.0 / (1.0 + dist * dist * 0.11);
                     float diff = max(dot(N, -dir), 0.0);
-                    color += albedo * diff * vec3(1.0, 0.94, 0.80) * spot * atten * 2.25;
+                    vec3 H = normalize(-dir + V);
+                    float fSpec = pow(max(dot(N, H), 0.0), specPower) * specStrength * 0.8;
+                    color += (albedo * diff * microAo + vec3(fSpec)) * vec3(1.0, 0.94, 0.80) * spot * atten * 2.45;
                 }
 
-                // Warm-vs-cold contrast rim highlight so silhouettes separate dramatically
-                float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
-                vec3 rimCol = mix(vec3(0.18, 0.36, 0.48), vec3(0.42, 0.28, 0.14), clamp(vWorldPos.z * 0.15 + 0.5, 0.0, 1.0));
-                color += fresnel * rimCol * (0.28 + 0.45 * (1.0 - rough));
+                // Warm-vs-cold contrast rim highlight so silhouettes and wet bevels separate sharply
+                float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+                vec3 rimCol = mix(vec3(0.22, 0.44, 0.58), vec3(0.52, 0.34, 0.16), clamp(vWorldPos.z * 0.15 + 0.5, 0.0, 1.0));
+                color += fresnel * rimCol * (0.30 + 0.62 * (1.0 - rough));
 
                 // Exponential height-aware storm fog
                 float camDist = length(uCameraPos - vWorldPos);
                 float fogF = 1.0 - exp(-pow(camDist * uFogDensity, 1.45));
-                float lowHaze = clamp((1.0 - vWorldPos.y * 0.38) * 0.18, 0.0, 0.18);
-                color = mix(color, uFogColor, clamp(fogF + lowHaze, 0.0, 0.90));
+                float lowHaze = clamp((1.0 - vWorldPos.y * 0.38) * 0.16, 0.0, 0.16);
+                color = mix(color, uFogColor, clamp(fogF + lowHaze, 0.0, 0.88));
 
                 // Subtle ACES-like filmic tone mapping for rich warm/cold bloom rolloff
                 color = (color * (2.51 * color + 0.03)) / (color * (2.43 * color + 0.59) + 0.14);

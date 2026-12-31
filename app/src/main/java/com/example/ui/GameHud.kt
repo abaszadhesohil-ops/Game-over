@@ -1,8 +1,14 @@
 package com.example.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,7 +24,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -35,8 +40,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +72,12 @@ import com.example.ui.theme.Parchment
 import com.example.ui.theme.ParchmentMuted
 import com.example.ui.theme.WarningCrimson
 
+/**
+ * Clean, uncluttered horror shop HUD:
+ * - Only 4 core thumb buttons stay visible at the bottom (حرکت / دفترچه / چراغ / پنهان).
+ * - Extra contextual buttons slide in dynamically only when you approach/open an object
+ *   or face a customer, ringing phone, pipe valve, or fuse box.
+ */
 @Composable
 fun GameHud(
     snapshot: GameSnapshot,
@@ -73,8 +87,17 @@ fun GameHud(
     val minute = ((snapshot.clockHourFloat - hour) * 60f).toInt().coerceIn(0, 59)
     val clockStr = toPersianDigits("%02d:%02d".format(hour, minute))
 
+    var zoneMenuOpen by remember { mutableStateOf(false) }
+    var shelfPickerOpen by remember { mutableStateOf(false) }
+
+    // Automatically close pickers when changing zone
+    LaunchedEffect(snapshot.zone) {
+        zoneMenuOpen = false
+        shelfPickerOpen = false
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
-        // Extra hallucination pulse border when sanity is very low
+        // Low-sanity edge hallucination tint
         if (snapshot.hallucinationActive || snapshot.whisperActive) {
             Box(
                 modifier = Modifier
@@ -97,235 +120,180 @@ fun GameHud(
                 .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // ===== TOP BAR: Aged Wood & Brass Status Plaque =====
+            // ===== MINIMAL TOP STATUS STRIP =====
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                WoodBrassPanel(
-                    modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 15.dp,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                    alpha = 0.90f
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        StatBadge(ShopIcons.Clock, clockStr, BrassBright)
-                        StatBadge(ShopIcons.Coin, toPersianDigits(snapshot.coins.toString()), Color(0xFFF6C667))
-                        StatBadge(
-                            ShopIcons.SanityEye,
-                            toPersianDigits("${snapshot.sanity}٪"),
-                            if (snapshot.sanity < 35) WarningCrimson else FridgeCyan
-                        )
-                        StatBadge(
-                            ShopIcons.DamageCrack,
-                            toPersianDigits("${snapshot.damage}٪"),
-                            if (snapshot.damage > 60) WarningCrimson else ParchmentMuted
-                        )
-                        BrassIconButton(
-                            icon = ShopIcons.PauseBars,
-                            contentDescription = "توقف",
-                            tint = BrassBright,
-                            testTag = "hud_pause_button"
-                        ) {
-                            vm.uiClick()
-                            vm.pauseGame()
-                        }
-                    }
-                }
-
-                // Active Night plaque + utility tool strip
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .background(Color(0xC8140F0B), RoundedCornerShape(10.dp))
-                            .border(1.dp, BrassTarnished.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                            .weight(1f, fill = false)
+                    WoodBrassPanel(
+                        modifier = Modifier.weight(1f),
+                        cornerRadius = 14.dp,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        alpha = 0.80f
                     ) {
-                        Text(
-                            text = "شب ${toPersianDigits(snapshot.night.toString())}: ${snapshot.nightTitle} (${toPersianDigits(snapshot.customersDoneThisNight.toString())}/${toPersianDigits(snapshot.customersTargetThisNight.toString())})",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Parchment,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            StatBadge(ShopIcons.Clock, clockStr, BrassBright)
+                            StatBadge(ShopIcons.Coin, toPersianDigits(snapshot.coins.toString()), Color(0xFFF6C667))
+                            StatBadge(
+                                ShopIcons.SanityEye,
+                                toPersianDigits("${snapshot.sanity}٪"),
+                                if (snapshot.sanity < 35) WarningCrimson else FridgeCyan
+                            )
+                            StatBadge(
+                                ShopIcons.DamageCrack,
+                                toPersianDigits("${snapshot.damage}٪"),
+                                if (snapshot.damage > 60) WarningCrimson else ParchmentMuted
+                            )
+                        }
                     }
 
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(8.dp))
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        HudToolButton(
-                            icon = ShopIcons.DiaryBook,
-                            label = "دفترچه",
-                            active = snapshot.diaryOpen,
-                            accent = BrassAmber,
-                            tag = "hud_diary_button"
-                        ) {
-                            vm.uiClick()
-                            vm.toggleDiary()
-                        }
-
-                        HudToolButton(
-                            icon = ShopIcons.Flashlight,
-                            label = "چراغ",
-                            active = snapshot.flashlightOn,
-                            accent = BrassBright,
-                            tag = "hud_flashlight_button"
-                        ) {
-                            vm.uiClick()
-                            vm.toggleFlashlight()
-                        }
-
-                        HudToolButton(
-                            icon = ShopIcons.HideMask,
-                            label = if (snapshot.hiding) "بیرون" else "پنهان",
-                            active = snapshot.hiding,
-                            accent = NeonGreen,
-                            tag = "hud_hide_button"
-                        ) {
-                            vm.uiClick(heavy = true)
-                            vm.toggleHide()
-                        }
+                    // Small unobtrusive pause icon
+                    BrassIconButton(
+                        icon = ShopIcons.PauseBars,
+                        contentDescription = "توقف",
+                        tint = BrassBright,
+                        testTag = "hud_pause_button"
+                    ) {
+                        vm.uiClick()
+                        vm.pauseGame()
                     }
                 }
 
-                // Critical alerts & banners
-                if (snapshot.pipeAttackActive) {
+                // Critical alerts & banners (only when active)
+                AnimatedVisibility(visible = snapshot.pipeAttackActive) {
                     HudAlertBanner(
                         icon = ShopIcons.ValveWheel,
-                        text = "خطر لوله! شیر را ببند (${toPersianDigits(snapshot.pipeValveTimer.toInt().coerceAtLeast(1).toString())} ثانیه)",
+                        text = "خطر لوله! شیر را ببند (${toPersianDigits(snapshot.pipeValveTimer.toInt().coerceAtLeast(1).toString())}ث)",
                         color = WarningCrimson
                     )
                 }
-                if (snapshot.powerOut) {
+                AnimatedVisibility(visible = snapshot.powerOut) {
                     HudAlertBanner(
                         icon = ShopIcons.PowerBolt,
-                        text = "برق قطع شده! به انبار برو و جعبه‌فیوز را بزن.",
+                        text = "برق قطع شد! به انبار برو.",
                         color = WarningCrimson
                     )
                 }
-                if (snapshot.fridgeOpen && snapshot.night >= 5) {
+                AnimatedVisibility(visible = snapshot.fridgeOpen && snapshot.night >= 5) {
                     HudAlertBanner(
                         icon = ShopIcons.FridgeSnow,
-                        text = "یخچال باز است! (${toPersianDigits((5 - snapshot.fridgeOpenTimer.toInt()).coerceAtLeast(0).toString())} ثانیه)",
+                        text = "یخچال باز است! (${toPersianDigits((5 - snapshot.fridgeOpenTimer.toInt()).coerceAtLeast(0).toString())}ث)",
                         color = FridgeCyan
                     )
                 }
-                if (snapshot.statusBanner.isNotBlank()) {
+                AnimatedVisibility(visible = snapshot.statusBanner.isNotBlank()) {
                     HudAlertBanner(
                         icon = if (snapshot.statusIsWarning) ShopIcons.WarningSkull else ShopIcons.SparkStar,
                         text = snapshot.statusBanner,
                         color = if (snapshot.statusIsWarning) WarningCrimson else BrassAmber
                     )
                 }
-                if (snapshot.smallEventBanner.isNotBlank()) {
+                AnimatedVisibility(visible = snapshot.smallEventBanner.isNotBlank()) {
                     HudAlertBanner(
                         icon = ShopIcons.Bell,
                         text = snapshot.smallEventBanner,
                         color = Color(0xFFB398DC)
                     )
                 }
-                if (snapshot.tutorialHint.isNotBlank() && snapshot.statusBanner.isBlank()) {
-                    HudAlertBanner(
-                        icon = ShopIcons.CheckSeal,
-                        text = snapshot.tutorialHint,
-                        color = NeonGreen
-                    )
-                }
 
-                // ===== ORDER BUBBLE (Redesigned Parchment + Brass + Neon Green Accent) =====
+                // Compact Order Bubble (ONLY when near counter/entrance and customer exists)
                 val cust = snapshot.customer
-                if (cust != null && (snapshot.zone == ShopZone.COUNTER || snapshot.zone == ShopZone.ENTRANCE)) {
-                    val angry = cust.state == CustomerState.ANGRY || cust.state == CustomerState.ATTACK
-                    val borderCol = if (angry) WarningCrimson else BrassAmber
-                    ParchmentCard(
-                        borderColor = borderCol,
-                        darkMode = angry,
-                        contentPadding = PaddingValues(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 520.dp)
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
+                AnimatedVisibility(
+                    visible = cust != null && (snapshot.zone == ShopZone.COUNTER || snapshot.zone == ShopZone.ENTRANCE),
+                    enter = fadeIn(tween(220)) + expandVertically(),
+                    exit = fadeOut(tween(180)) + shrinkVertically()
+                ) {
+                    if (cust != null) {
+                        val angry = cust.state == CustomerState.ANGRY || cust.state == CustomerState.ATTACK
+                        val borderCol = if (angry) WarningCrimson else BrassAmber
+                        ParchmentCard(
+                            borderColor = borderCol,
+                            darkMode = angry,
+                            contentPadding = PaddingValues(11.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = 500.dp)
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Row(
-                                    modifier = Modifier.weight(1f),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(7.dp)
+                                                .clip(CircleShape)
+                                                .background(if (angry) WarningCrimson else NeonGreen)
+                                        )
+                                        Text(
+                                            text = if (cust.isMimicDisguisedAsId != null) {
+                                                "مشتری آشنا... (${cust.mimicDiffHint})"
+                                            } else {
+                                                cust.monster.name
+                                            },
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = if (angry) WarningCrimson else BrassBright,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+
                                     Box(
                                         modifier = Modifier
-                                            .size(8.dp)
-                                            .clip(CircleShape)
-                                            .background(if (angry) WarningCrimson else NeonGreen)
-                                    )
-                                    Text(
-                                        text = if (cust.isMimicDisguisedAsId != null) {
-                                            "مشتری آشنا... (${cust.mimicDiffHint})"
-                                        } else {
-                                            cust.monster.name
-                                        },
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = if (angry) WarningCrimson else BrassBright,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                            .background(Color(0xD0072013), RoundedCornerShape(8.dp))
+                                            .border(1.dp, NeonGreen.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
+                                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = cust.monster.orderLabel,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = NeonGreen
+                                        )
+                                    }
                                 }
 
-                                Box(
-                                    modifier = Modifier
-                                        .background(Color(0xD0072013), RoundedCornerShape(8.dp))
-                                        .border(1.dp, NeonGreen.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                                ) {
+                                Text(
+                                    text = "«${cust.lineText}»",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Parchment,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+
+                                val patienceFrac = if (cust.maxPatience > 0f) (cust.patience / cust.maxPatience).coerceIn(0f, 1f) else 0f
+                                OrnateProgressBar(
+                                    progress = patienceFrac,
+                                    fillColor = if (patienceFrac < 0.3f) WarningCrimson else BrassAmber,
+                                    height = 6.dp
+                                )
+
+                                if (cust.monster.id == 1 && cust.stareTimer > 0.4f) {
                                     Text(
-                                        text = "سفارش: ${cust.monster.orderLabel}",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = NeonGreen
-                                    )
-                                }
-                            }
-
-                            Text(
-                                text = "«${cust.lineText}»",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Parchment
-                            )
-
-                            val patienceFrac = if (cust.maxPatience > 0f) (cust.patience / cust.maxPatience).coerceIn(0f, 1f) else 0f
-                            OrnateProgressBar(
-                                progress = patienceFrac,
-                                fillColor = if (patienceFrac < 0.3f) WarningCrimson else BrassAmber,
-                                height = 7.dp
-                            )
-
-                            if (cust.monster.id == 1 && cust.stareTimer > 0.4f) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Icon(ShopIcons.SanityEye, contentDescription = null, tint = WarningCrimson, modifier = Modifier.size(14.dp))
-                                    Text(
-                                        "هشدار خیره شدن به مرد بلند: ${toPersianDigits(cust.stareTimer.toInt().toString())}/۳ ثانیه",
+                                        "خیره نشو! ${toPersianDigits(cust.stareTimer.toInt().toString())}/۳",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = WarningCrimson
                                     )
                                 }
-                            }
-                            if (cust.monster.id == 8) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Icon(ShopIcons.WarningSkull, contentDescription = null, tint = if (cust.barkCount >= 2) WarningCrimson else BrassAmber, modifier = Modifier.size(14.dp))
+                                if (cust.monster.id == 8 && cust.barkCount > 0) {
                                     Text(
-                                        "پارس‌های سگ: ${toPersianDigits(cust.barkCount.toString())}/۳",
+                                        "پارس سگ: ${toPersianDigits(cust.barkCount.toString())}/۳",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (cust.barkCount >= 2) WarningCrimson else BrassAmber
                                     )
@@ -333,26 +301,97 @@ fun GameHud(
                             }
                         }
                     }
-                } else if (cust != null && snapshot.zone in listOf(ShopZone.STORAGE, ShopZone.FRIDGE, ShopZone.SHELVES, ShopZone.BASEMENT)) {
-                    HudAlertBanner(
-                        icon = ShopIcons.Bell,
-                        text = "از پشت مغازه پیشخوان دیده نمی‌شود... صدای مشتری می‌آید (صبر: ${toPersianDigits(cust.patience.toInt().toString())} ثانیه)",
-                        color = ParchmentMuted
-                    )
                 }
             }
 
-            // ===== BOTTOM AREA: Action Strip + Held Items + Zone Nav Dock =====
+            // ===== BOTTOM: DYNAMIC PROXIMITY BUTTONS + 4 CORE BUTTONS =====
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                ZoneActionStrip(snapshot, vm)
+                // Pop-up Zone Drawer (ONLY when "حرکت" button is tapped!)
+                AnimatedVisibility(
+                    visible = zoneMenuOpen,
+                    enter = fadeIn(tween(180)) + expandVertically(expandFrom = Alignment.Bottom),
+                    exit = fadeOut(tween(140)) + shrinkVertically(shrinkTowards = Alignment.Bottom)
+                ) {
+                    WoodBrassPanel(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 560.dp),
+                        cornerRadius = 15.dp,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp),
+                        alpha = 0.94f
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            ZoneNavTab(ShopZone.COUNTER, ShopIcons.CounterStore, snapshot.zone == ShopZone.COUNTER) {
+                                vm.uiClick(); vm.moveToZone(ShopZone.COUNTER); zoneMenuOpen = false
+                            }
+                            ZoneNavTab(ShopZone.ENTRANCE, ShopIcons.DoorArch, snapshot.zone == ShopZone.ENTRANCE) {
+                                vm.uiClick(); vm.moveToZone(ShopZone.ENTRANCE); zoneMenuOpen = false
+                            }
+                            ZoneNavTab(ShopZone.HALLWAY, ShopIcons.HallwayKey, snapshot.zone == ShopZone.HALLWAY) {
+                                vm.uiClick(); vm.moveToZone(ShopZone.HALLWAY); zoneMenuOpen = false
+                            }
+                            ZoneNavTab(ShopZone.STORAGE, ShopIcons.CrtMonitor, snapshot.zone == ShopZone.STORAGE) {
+                                vm.uiClick(); vm.moveToZone(ShopZone.STORAGE); zoneMenuOpen = false
+                            }
+                            ZoneNavTab(ShopZone.FRIDGE, ShopIcons.FridgeSnow, snapshot.zone == ShopZone.FRIDGE) {
+                                vm.uiClick(); vm.moveToZone(ShopZone.FRIDGE); zoneMenuOpen = false
+                            }
+                            ZoneNavTab(ShopZone.SHELVES, ShopIcons.ShelfCrate, snapshot.zone == ShopZone.SHELVES) {
+                                vm.uiClick(); vm.moveToZone(ShopZone.SHELVES); zoneMenuOpen = false
+                            }
+                            if (snapshot.night >= 6) {
+                                ZoneNavTab(ShopZone.BASEMENT, ShopIcons.BasementStairs, snapshot.zone == ShopZone.BASEMENT) {
+                                    vm.uiClick(); vm.moveToZone(ShopZone.BASEMENT); zoneMenuOpen = false
+                                }
+                            }
+                        }
+                    }
+                }
 
-                // Held Items Tray (max 3)
-                if (snapshot.heldItems.isNotEmpty()) {
+                // Expandable shelf item picker (ONLY when near shelves and tapped!)
+                AnimatedVisibility(
+                    visible = shelfPickerOpen && snapshot.zone == ShopZone.SHELVES,
+                    enter = fadeIn(tween(180)) + expandVertically(expandFrom = Alignment.Bottom),
+                    exit = fadeOut(tween(140)) + shrinkVertically(shrinkTowards = Alignment.Bottom)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        listOf("canned_food", "bread", "candle", "salt", "battery", "mirror", "bandage").forEach { id ->
+                            val def = vm.data.itemsById[id] ?: return@forEach
+                            BrassActionButton(
+                                text = "${def.name} (${toPersianDigits((snapshot.stock[id] ?: 0).toString())})",
+                                onClick = { vm.uiClick(); vm.pickupWorldItem(id) },
+                                icon = ShopIcons.ShelfCrate,
+                                accentColor = BrassAmber,
+                                primary = false,
+                                minHeight = 48.dp,
+                                testTag = "pickup_$id"
+                            )
+                        }
+                    }
+                }
+
+                // Held items (ONLY visible when actually holding something!)
+                AnimatedVisibility(
+                    visible = snapshot.heldItems.isNotEmpty(),
+                    enter = fadeIn(tween(180)) + expandVertically(),
+                    exit = fadeOut(tween(140)) + shrinkVertically()
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -362,8 +401,8 @@ fun GameHud(
                         snapshot.heldItems.forEach { held ->
                             val def = vm.data.itemsById[held.itemId]
                             ParchmentCard(
-                                borderColor = FridgeCyan.copy(alpha = 0.75f),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                borderColor = FridgeCyan.copy(alpha = 0.78f),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -414,41 +453,76 @@ fun GameHud(
                     }
                 }
 
-                // Bottom Aged Wood & Brass Zone Navigation Bar
+                // Dynamic Proximity Context Action Strip (appears ONLY when near an interactive object or customer!)
+                if (!zoneMenuOpen && !snapshot.hiding) {
+                    ProximityContextButtons(
+                        snapshot = snapshot,
+                        vm = vm,
+                        shelfPickerOpen = shelfPickerOpen,
+                        onToggleShelfPicker = { shelfPickerOpen = !shelfPickerOpen }
+                    )
+                }
+
+                // ===== EXACTLY 4 CORE BUTTONS (Clean, Spacious, Thumb-Friendly) =====
                 WoodBrassPanel(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 500.dp),
                     cornerRadius = 16.dp,
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
-                    alpha = 0.92f
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                    alpha = 0.88f
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        ZoneNavTab(ShopZone.COUNTER, ShopIcons.CounterStore, snapshot.zone == ShopZone.COUNTER) {
-                            vm.uiClick(); vm.moveToZone(ShopZone.COUNTER)
+                        CoreHudButton(
+                            icon = ShopIcons.CompassMove,
+                            label = if (zoneMenuOpen) "بستن" else snapshot.zone.labelFa,
+                            active = zoneMenuOpen,
+                            accent = BrassBright,
+                            tag = "hud_zones_toggle_button",
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            vm.uiClick()
+                            zoneMenuOpen = !zoneMenuOpen
                         }
-                        ZoneNavTab(ShopZone.ENTRANCE, ShopIcons.DoorArch, snapshot.zone == ShopZone.ENTRANCE) {
-                            vm.uiClick(); vm.moveToZone(ShopZone.ENTRANCE)
+
+                        CoreHudButton(
+                            icon = ShopIcons.DiaryBook,
+                            label = "دفترچه",
+                            active = snapshot.diaryOpen,
+                            accent = BrassAmber,
+                            tag = "hud_diary_button",
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            vm.uiClick()
+                            vm.toggleDiary()
                         }
-                        ZoneNavTab(ShopZone.HALLWAY, ShopIcons.HallwayKey, snapshot.zone == ShopZone.HALLWAY) {
-                            vm.uiClick(); vm.moveToZone(ShopZone.HALLWAY)
+
+                        CoreHudButton(
+                            icon = ShopIcons.Flashlight,
+                            label = "چراغ",
+                            active = snapshot.flashlightOn,
+                            accent = FridgeCyan,
+                            tag = "hud_flashlight_button",
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            vm.uiClick()
+                            vm.toggleFlashlight()
                         }
-                        ZoneNavTab(ShopZone.STORAGE, ShopIcons.CrtMonitor, snapshot.zone == ShopZone.STORAGE) {
-                            vm.uiClick(); vm.moveToZone(ShopZone.STORAGE)
-                        }
-                        ZoneNavTab(ShopZone.FRIDGE, ShopIcons.FridgeSnow, snapshot.zone == ShopZone.FRIDGE) {
-                            vm.uiClick(); vm.moveToZone(ShopZone.FRIDGE)
-                        }
-                        ZoneNavTab(ShopZone.SHELVES, ShopIcons.ShelfCrate, snapshot.zone == ShopZone.SHELVES) {
-                            vm.uiClick(); vm.moveToZone(ShopZone.SHELVES)
-                        }
-                        if (snapshot.night >= 6) {
-                            ZoneNavTab(ShopZone.BASEMENT, ShopIcons.BasementStairs, snapshot.zone == ShopZone.BASEMENT) {
-                                vm.uiClick(); vm.moveToZone(ShopZone.BASEMENT)
-                            }
+
+                        CoreHudButton(
+                            icon = ShopIcons.HideMask,
+                            label = if (snapshot.hiding) "بیرون" else "پنهان",
+                            active = snapshot.hiding,
+                            accent = NeonGreen,
+                            tag = "hud_hide_button",
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            vm.uiClick(heavy = true)
+                            vm.toggleHide()
                         }
                     }
                 }
@@ -457,34 +531,45 @@ fun GameHud(
     }
 }
 
+/**
+ * Only renders buttons that are contextually nearby or urgent in the current zone.
+ * Keeps the screen serene and uncluttered when idle!
+ */
 @Composable
-private fun ZoneActionStrip(snapshot: GameSnapshot, vm: GameStateMachine) {
+private fun ProximityContextButtons(
+    snapshot: GameSnapshot,
+    vm: GameStateMachine,
+    shelfPickerOpen: Boolean,
+    onToggleShelfPicker: () -> Unit
+) {
+    var lookingNearSamovar by remember { mutableStateOf(false) }
+    LaunchedEffect(snapshot.zone, snapshot.customer != null) {
+        if (snapshot.zone == ShopZone.COUNTER && snapshot.customer != null) {
+            while (true) {
+                lookingNearSamovar = vm.cameraYawLook <= -0.12f
+                kotlinx.coroutines.delay(140)
+            }
+        } else {
+            lookingNearSamovar = true
+        }
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
     ) {
         when (snapshot.zone) {
             ShopZone.COUNTER -> {
-                BrassActionButton(
-                    text = "چای داغ (${toPersianDigits((snapshot.stock["hot_tea"] ?: 0).toString())})",
-                    onClick = { vm.uiClick(); vm.pickupWorldItem("hot_tea") },
-                    icon = ShopIcons.TeaCup,
-                    accentColor = BrassAmber,
-                    primary = false,
-                    minHeight = 50.dp,
-                    testTag = "pickup_hot_tea"
-                )
                 if (snapshot.phoneSilentRinging) {
                     BrassActionButton(
-                        text = "پاسخ به تلفن بی‌صدا",
+                        text = "پاسخ به تلفن",
                         onClick = { vm.uiClick(heavy = true); vm.answerPhoneSilent() },
                         icon = ShopIcons.Phone,
                         accentColor = WarningCrimson,
                         primary = true,
                         textColor = Color.White,
-                        minHeight = 50.dp,
+                        minHeight = 48.dp,
                         testTag = "answer_phone"
                     )
                 }
@@ -495,19 +580,19 @@ private fun ZoneActionStrip(snapshot: GameSnapshot, vm: GameStateMachine) {
                             text = "سلام",
                             onClick = { vm.uiClick(); vm.greetCustomer() },
                             icon = ShopIcons.Bell,
-                            active = false,
-                            minHeight = 50.dp,
+                            active = true,
+                            minHeight = 48.dp,
                             testTag = "greet_button"
                         )
                     }
                     if (cust.monster.id == 2) {
                         BrassActionButton(
-                            text = "درباره‌ی آب بپرس",
+                            text = "پرسش آب",
                             onClick = { vm.uiClick(heavy = true); vm.mentionWaterToWetBride() },
                             icon = ShopIcons.WarningSkull,
                             accentColor = WarningCrimson,
                             primary = false,
-                            minHeight = 50.dp,
+                            minHeight = 48.dp,
                             testTag = "bride_water_trap"
                         )
                     }
@@ -520,7 +605,7 @@ private fun ZoneActionStrip(snapshot: GameSnapshot, vm: GameStateMachine) {
                                 icon = ShopIcons.CheckSeal,
                                 accentColor = FridgeCyan,
                                 primary = false,
-                                minHeight = 50.dp,
+                                minHeight = 48.dp,
                                 testTag = "inspector_opt_$idx"
                             )
                         }
@@ -530,27 +615,27 @@ private fun ZoneActionStrip(snapshot: GameSnapshot, vm: GameStateMachine) {
                             icon = ShopIcons.Coin,
                             accentColor = BrassAmber,
                             primary = true,
-                            minHeight = 50.dp,
+                            minHeight = 48.dp,
                             testTag = "inspector_bribe"
                         )
                     }
                     if (cust.monster.id == 14) {
                         BrassActionButton(
-                            text = "دادن شیشه‌ی سیاه",
+                            text = "شیشه‌ی سیاه",
                             onClick = { vm.uiClick(heavy = true); vm.farhadChoiceGiveBlackBottle() },
                             icon = ShopIcons.BottleDark,
                             accentColor = Color(0xFFA78BFA),
                             primary = false,
-                            minHeight = 50.dp,
+                            minHeight = 48.dp,
                             testTag = "farhad_black_bottle"
                         )
                         BrassActionButton(
-                            text = "پذیرش پیشنهاد فرهاد",
+                            text = "پیشنهاد فرهاد",
                             onClick = { vm.uiClick(heavy = true); vm.farhadChoiceAcceptOffer() },
                             icon = ShopIcons.WarningSkull,
                             accentColor = WarningCrimson,
                             primary = false,
-                            minHeight = 50.dp,
+                            minHeight = 48.dp,
                             testTag = "farhad_accept"
                         )
                         if (snapshot.hasBasementKey) {
@@ -560,18 +645,18 @@ private fun ZoneActionStrip(snapshot: GameSnapshot, vm: GameStateMachine) {
                                 icon = ShopIcons.HallwayKey,
                                 accentColor = BrassBright,
                                 primary = true,
-                                minHeight = 50.dp,
+                                minHeight = 48.dp,
                                 testTag = "farhad_key"
                             )
                         }
                     }
                     BrassActionButton(
-                        text = "راندن (نمک/آینه)",
+                        text = "راندن",
                         onClick = { vm.uiClick(heavy = true); vm.banishCustomerWithSaltOrMirror() },
                         icon = ShopIcons.BanishSalt,
                         accentColor = Color(0xFFC4B5FD),
                         primary = false,
-                        minHeight = 50.dp,
+                        minHeight = 48.dp,
                         testTag = "banish_button"
                     )
                     BrassActionButton(
@@ -580,66 +665,79 @@ private fun ZoneActionStrip(snapshot: GameSnapshot, vm: GameStateMachine) {
                         icon = ShopIcons.CrossX,
                         accentColor = WarningCrimson,
                         primary = false,
-                        minHeight = 50.dp,
+                        minHeight = 48.dp,
                         testTag = "reject_button"
+                    )
+                }
+                // Samovar hot tea button appears when looking near the samovar or no customer waiting
+                if (lookingNearSamovar || cust == null) {
+                    BrassActionButton(
+                        text = "چای داغ (${toPersianDigits((snapshot.stock["hot_tea"] ?: 0).toString())})",
+                        onClick = { vm.uiClick(); vm.pickupWorldItem("hot_tea") },
+                        icon = ShopIcons.TeaCup,
+                        accentColor = BrassAmber,
+                        primary = false,
+                        minHeight = 48.dp,
+                        testTag = "pickup_hot_tea"
                     )
                 }
             }
             ShopZone.STORAGE -> {
                 NeonTerminalButton(
-                    text = "باز کردن کامپیوتر",
+                    text = "کامپیوتر",
                     onClick = { vm.uiClick(); vm.openComputer() },
                     icon = ShopIcons.CrtMonitor,
                     active = true,
-                    minHeight = 50.dp,
+                    minHeight = 48.dp,
                     testTag = "open_computer_button"
                 )
                 if (snapshot.pipeAttackActive || snapshot.pipeHatchOpen) {
                     BrassActionButton(
-                        text = "بستن شیر لوله!",
+                        text = "بستن شیر!",
                         onClick = { vm.uiClick(heavy = true); vm.closePipeValve() },
                         icon = ShopIcons.ValveWheel,
                         accentColor = WarningCrimson,
                         primary = true,
                         textColor = Color.White,
-                        minHeight = 50.dp,
+                        minHeight = 48.dp,
                         testTag = "close_valve_button"
                     )
                 }
                 if (snapshot.powerOut) {
                     BrassActionButton(
-                        text = "وصل جعبه‌فیوز!",
+                        text = "وصل فیوز!",
                         onClick = { vm.uiClick(heavy = true); vm.restorePowerAtFuseBox() },
                         icon = ShopIcons.PowerBolt,
                         accentColor = BrassBright,
                         primary = true,
-                        minHeight = 50.dp,
+                        minHeight = 48.dp,
                         testTag = "fuse_box_button"
                     )
                 }
                 snapshot.readyFromPipe.forEach { itemId ->
                     val name = vm.data.itemsById[itemId]?.name ?: itemId
                     BrassActionButton(
-                        text = "برداشت از لوله: $name",
+                        text = "برداشت: $name",
                         onClick = { vm.uiClick(); vm.collectFromPipe(itemId) },
                         icon = ShopIcons.HandDeliver,
                         accentColor = FridgeCyan,
                         primary = false,
-                        minHeight = 50.dp,
+                        minHeight = 48.dp,
                         testTag = "pipe_collect_$itemId"
                     )
                 }
             }
             ShopZone.FRIDGE -> {
                 BrassActionButton(
-                    text = if (snapshot.fridgeOpen) "بستن آرام یخچال" else "باز کردن یخچال",
+                    text = if (snapshot.fridgeOpen) "بستن آرام" else "باز کردن یخچال",
                     onClick = { vm.uiClick(); vm.toggleFridge() },
                     icon = ShopIcons.FridgeSnow,
                     accentColor = FridgeCyan,
-                    primary = false,
-                    minHeight = 50.dp,
+                    primary = !snapshot.fridgeOpen,
+                    minHeight = 48.dp,
                     testTag = "fridge_toggle_button"
                 )
+                // Extra drink & slam buttons appear ONLY once the fridge door is actually open!
                 if (snapshot.fridgeOpen) {
                     BrassActionButton(
                         text = "محکم بستن!",
@@ -648,36 +746,33 @@ private fun ZoneActionStrip(snapshot: GameSnapshot, vm: GameStateMachine) {
                         accentColor = WarningCrimson,
                         primary = true,
                         textColor = Color.White,
-                        minHeight = 50.dp,
+                        minHeight = 48.dp,
                         testTag = "fridge_slam_button"
                     )
-                }
-                listOf("water", "red_soda", "milk").forEach { id ->
-                    val def = vm.data.itemsById[id] ?: return@forEach
-                    BrassActionButton(
-                        text = "${def.name} (${toPersianDigits((snapshot.stock[id] ?: 0).toString())})",
-                        onClick = { vm.uiClick(); vm.pickupWorldItem(id) },
-                        icon = ShopIcons.BottleDark,
-                        accentColor = FridgeCyan,
-                        primary = false,
-                        minHeight = 50.dp,
-                        testTag = "pickup_$id"
-                    )
+                    listOf("water", "red_soda", "milk").forEach { id ->
+                        val def = vm.data.itemsById[id] ?: return@forEach
+                        BrassActionButton(
+                            text = "${def.name} (${toPersianDigits((snapshot.stock[id] ?: 0).toString())})",
+                            onClick = { vm.uiClick(); vm.pickupWorldItem(id) },
+                            icon = ShopIcons.BottleDark,
+                            accentColor = FridgeCyan,
+                            primary = false,
+                            minHeight = 48.dp,
+                            testTag = "pickup_$id"
+                        )
+                    }
                 }
             }
             ShopZone.SHELVES -> {
-                listOf("canned_food", "bread", "candle", "salt", "battery", "mirror", "bandage").forEach { id ->
-                    val def = vm.data.itemsById[id] ?: return@forEach
-                    BrassActionButton(
-                        text = "${def.name} (${toPersianDigits((snapshot.stock[id] ?: 0).toString())})",
-                        onClick = { vm.uiClick(); vm.pickupWorldItem(id) },
-                        icon = ShopIcons.ShelfCrate,
-                        accentColor = BrassAmber,
-                        primary = false,
-                        minHeight = 50.dp,
-                        testTag = "pickup_$id"
-                    )
-                }
+                BrassActionButton(
+                    text = if (shelfPickerOpen) "بستن قفسه" else "برداشت کالا",
+                    onClick = { vm.uiClick(); onToggleShelfPicker() },
+                    icon = ShopIcons.ShelfCrate,
+                    accentColor = BrassBright,
+                    primary = !shelfPickerOpen,
+                    minHeight = 48.dp,
+                    testTag = "shelf_toggle_button"
+                )
             }
             ShopZone.ENTRANCE -> {
                 BrassActionButton(
@@ -686,7 +781,7 @@ private fun ZoneActionStrip(snapshot: GameSnapshot, vm: GameStateMachine) {
                     icon = ShopIcons.BackArrow,
                     accentColor = BrassAmber,
                     primary = false,
-                    minHeight = 50.dp,
+                    minHeight = 48.dp,
                     testTag = "back_counter_btn"
                 )
             }
@@ -695,17 +790,8 @@ private fun ZoneActionStrip(snapshot: GameSnapshot, vm: GameStateMachine) {
                     text = "رفتن به انبار",
                     onClick = { vm.uiClick(); vm.moveToZone(ShopZone.STORAGE) },
                     icon = ShopIcons.CrtMonitor,
-                    minHeight = 50.dp,
+                    minHeight = 48.dp,
                     testTag = "hall_to_storage"
-                )
-                BrassActionButton(
-                    text = "برگشت به پیشخوان",
-                    onClick = { vm.uiClick(); vm.moveToZone(ShopZone.COUNTER) },
-                    icon = ShopIcons.BackArrow,
-                    accentColor = BrassAmber,
-                    primary = false,
-                    minHeight = 50.dp,
-                    testTag = "hall_to_counter"
                 )
             }
             ShopZone.BASEMENT -> {
@@ -713,7 +799,7 @@ private fun ZoneActionStrip(snapshot: GameSnapshot, vm: GameStateMachine) {
                     text = "بالا رفتن به انبار",
                     onClick = { vm.uiClick(); vm.moveToZone(ShopZone.STORAGE) },
                     icon = ShopIcons.BackArrow,
-                    minHeight = 50.dp,
+                    minHeight = 48.dp,
                     testTag = "basement_to_storage"
                 )
             }
@@ -744,9 +830,9 @@ private fun BrassIconButton(
     Box(
         modifier = Modifier
             .size(48.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0x88140F0B))
-            .border(1.dp, tint.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xB818120D))
+            .border(1.2.dp, tint.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .testTag(testTag),
         contentAlignment = Alignment.Center
@@ -756,12 +842,13 @@ private fun BrassIconButton(
 }
 
 @Composable
-private fun HudToolButton(
+private fun CoreHudButton(
     icon: ImageVector,
     label: String,
     active: Boolean,
     accent: Color,
     tag: String,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -769,41 +856,47 @@ private fun HudToolButton(
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.93f else 1f,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "hud_tool_scale"
+        label = "core_hud_scale"
     )
     Box(
-        modifier = Modifier
-            .heightIn(min = 48.dp)
+        modifier = modifier
+            .heightIn(min = 50.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(11.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(
                 if (active) Brush.verticalGradient(listOf(accent, accent.copy(alpha = 0.72f)))
                 else Brush.verticalGradient(listOf(AgedWoodHighlight.copy(alpha = 0.92f), AgedWoodDark.copy(alpha = 0.96f)))
             )
-            .border(1.4.dp, if (active) Color.White.copy(alpha = 0.65f) else accent.copy(alpha = 0.55f), RoundedCornerShape(11.dp))
+            .border(
+                width = if (active) 1.8.dp else 1.2.dp,
+                color = if (active) Color.White.copy(alpha = 0.65f) else accent.copy(alpha = 0.52f),
+                shape = RoundedCornerShape(12.dp)
+            )
             .clickable(
                 interactionSource = interaction,
                 indication = ripple(color = accent),
                 onClick = onClick
             )
             .testTag(tag)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 6.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
                 tint = if (active) Color(0xFF140D05) else accent,
-                modifier = Modifier.size(17.dp)
+                modifier = Modifier.size(19.dp)
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                color = if (active) Color(0xFF140D05) else Parchment
+                color = if (active) Color(0xFF140D05) else Parchment,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -825,7 +918,7 @@ private fun ZoneNavTab(
     )
     Box(
         modifier = Modifier
-            .heightIn(min = 50.dp)
+            .heightIn(min = 48.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(RoundedCornerShape(12.dp))
             .background(
@@ -878,9 +971,9 @@ private fun HudAlertBanner(icon: ImageVector, text: String, color: Color) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xDE16100E), RoundedCornerShape(11.dp))
+            .background(Color(0xD816100E), RoundedCornerShape(11.dp))
             .border(1.3.dp, color.copy(alpha = 0.85f), RoundedCornerShape(11.dp))
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {

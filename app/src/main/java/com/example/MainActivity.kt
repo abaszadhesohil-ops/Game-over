@@ -1,10 +1,13 @@
 package com.example
 
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -15,10 +18,20 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.example.engine.GameGLSurfaceView
 import com.example.game.GameMode
 import com.example.game.GameStateMachine
@@ -37,6 +50,7 @@ import com.example.ui.NightResultsOverlay
 import com.example.ui.PauseOverlay
 import com.example.ui.ScareOverlay
 import com.example.ui.SettingsOverlay
+import com.example.ui.UpdateBackupOverlay
 import com.example.ui.theme.SeventhShiftTheme
 
 class MainActivity : ComponentActivity() {
@@ -51,10 +65,83 @@ class MainActivity : ComponentActivity() {
         setContent {
             SeventhShiftTheme {
                 val snap by game.snapshot.collectAsStateWithLifecycle()
+                val ioScope = rememberCoroutineScope()
 
-                BackHandler(enabled = snap.mode != GameMode.MENU && snap.mode != GameMode.LOADING) {
+                val exportBackupLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.CreateDocument("application/json")
+                ) { uri ->
+                    if (uri == null) return@rememberLauncherForActivityResult
+                    ioScope.launch {
+                        try {
+                            val json = game.exportBackupJson()
+                            withContext(Dispatchers.IO) {
+                                contentResolver.openOutputStream(uri)?.use { out ->
+                                    out.write(json.toByteArray(Charsets.UTF_8))
+                                    out.flush()
+                                } ?: error("output stream unavailable")
+                            }
+                            game.reportBackupMessage(
+                                message = "فایل پشتیبان با موفقیت ذخیره شد. قبل از نصب نسخه‌ی جدید از آن استفاده کنید.",
+                                isError = false
+                            )
+                        } catch (_: Exception) {
+                            game.reportBackupMessage(
+                                message = "ذخیره‌ی فایل پشتیبان انجام نشد. مسیر دیگری را امتحان کنید.",
+                                isError = true
+                            )
+                        }
+                    }
+                }
+
+                val importBackupLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.OpenDocument()
+                ) { uri ->
+                    if (uri == null) return@rememberLauncherForActivityResult
+                    ioScope.launch {
+                        try {
+                            val raw = withContext(Dispatchers.IO) {
+                                contentResolver.openInputStream(uri)?.use { input ->
+                                    BufferedReader(InputStreamReader(input, Charsets.UTF_8)).use { reader ->
+                                        val buf = CharArray(8192)
+                                        val sb = StringBuilder()
+                                        var total = 0
+                                        while (true) {
+                                            val n = reader.read(buf)
+                                            if (n <= 0) break
+                                            total += n
+                                            if (total > 512_000) error("backup too large")
+                                            sb.append(buf, 0, n)
+                                        }
+                                        sb.toString()
+                                    }
+                                } ?: error("input stream unavailable")
+                            }
+                            game.importBackupJson(raw)
+                        } catch (_: Exception) {
+                            game.reportBackupMessage(
+                                message = "خواندن فایل پشتیبان ممکن نشد.",
+                                isError = true
+                            )
+                        }
+                    }
+                }
+
+                // Apply user-selected orientation (default portrait, toggleable to landscape from menu/settings)
+                LaunchedEffect(snap.settings.landscapeMode) {
+                    requestedOrientation = if (snap.settings.landscapeMode) {
+                        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    } else {
+                        ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                    }
+                }
+
+                BackHandler(
+                    enabled = snap.updatePanelOpen || snap.settingsOpen || snap.endingsGalleryOpen ||
+                        (snap.mode != GameMode.MENU && snap.mode != GameMode.LOADING)
+                ) {
                     game.uiClick()
                     when {
+                        snap.updatePanelOpen -> game.closeUpdatePanel()
                         snap.settingsOpen -> game.closeSettings()
                         snap.endingsGalleryOpen -> game.closeEndingsGallery()
                         snap.computerOpen -> game.closeComputer()
@@ -105,6 +192,12 @@ class MainActivity : ComponentActivity() {
                                 onOpenEndings = { game.uiClick(); game.openEndingsGallery() },
                                 onOpenSettings = { game.uiClick(); game.openSettings() },
                                 onOpenModelViewer = { game.uiClick(); game.openModelViewer() },
+                                onOpenUpdatePanel = { game.uiClick(); game.openUpdatePanel() },
+                                onToggleOrientation = {
+                                    game.uiClick()
+                                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                                    game.updateSettings(snap.settings.copy(landscapeMode = false))
+                                },
                                 onAcceptWarning = { game.uiClick(heavy = true); game.acceptHorrorWarning() },
                                 onResetCorrupted = { game.uiClick(heavy = true); game.dismissCorruptedSaveAndStartFresh() }
                             )
@@ -152,6 +245,24 @@ class MainActivity : ComponentActivity() {
                         exit = fadeOut(tween(160))
                     ) {
                         EndingsGalleryOverlay(snap, game)
+                    }
+
+                    AnimatedVisibility(
+                        visible = snap.updatePanelOpen,
+                        enter = fadeIn(tween(200)) + scaleIn(initialScale = 0.95f, animationSpec = tween(220)),
+                        exit = fadeOut(tween(160))
+                    ) {
+                        UpdateBackupOverlay(
+                            snapshot = snap,
+                            vm = game,
+                            onExportBackup = {
+                                val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
+                                exportBackupLauncher.launch("seventh_shift_backup_$stamp.json")
+                            },
+                            onImportBackup = {
+                                importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                            }
+                        )
                     }
                 }
             }

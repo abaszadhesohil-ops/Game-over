@@ -129,11 +129,12 @@ data class GameSettings(
     val scareIntensity: Float = 0.85f,
     val reduceFlashing: Boolean = false,
     val vibrationEnabled: Boolean = true,
-    val masterVolume: Float = 0.8f
+    val masterVolume: Float = 0.8f,
+    val landscapeMode: Boolean = false
 )
 
 data class SaveData(
-    val version: Int = 1,
+    val version: Int = 2,
     val night: Int = 1,
     val coins: Int = 500,
     val sanity: Int = 100,
@@ -146,7 +147,32 @@ data class SaveData(
     val hasBasementKey: Boolean = false,
     val banishedCount: Int = 0,
     val totalServed: Int = 0,
-    val hasActiveContinue: Boolean = false
+    val hasActiveContinue: Boolean = false,
+    val bestCoins: Int = 500,
+    val lastAppVersionCode: Int = 1,
+    val lastAppVersionName: String = "1.0"
+)
+
+data class AchievementsVault(
+    val endingsUnlocked: Set<Int> = emptySet(),
+    val diaryPagesUnlocked: Set<Int> = emptySet(),
+    val maxBanished: Int = 0,
+    val maxServed: Int = 0,
+    val bestCoins: Int = 500,
+    val hasBasementKeyEver: Boolean = false
+)
+
+data class UpdateBackupStatus(
+    val appVersionName: String = "1.0",
+    val appVersionCode: Int = 1,
+    val saveSchemaVersion: Int = 2,
+    val upgradedFromVersionName: String? = null,
+    val migratedFromOldSchema: Boolean = false,
+    val restoredFromBackup: Boolean = false,
+    val lastBackupTimeMs: Long = 0L,
+    val vaultProtected: Boolean = true,
+    val statusMessage: String = "",
+    val isError: Boolean = false
 )
 
 data class NightResults(
@@ -258,6 +284,11 @@ data class GameSnapshot(
     val diaryOpen: Boolean = false,
     val settingsOpen: Boolean = false,
     val endingsGalleryOpen: Boolean = false,
+    val updatePanelOpen: Boolean = false,
+    val updateStatus: UpdateBackupStatus = UpdateBackupStatus(),
+    val totalServed: Int = 0,
+    val banishedCount: Int = 0,
+    val bestCoins: Int = 500,
     val statusBanner: String = "",
     val statusIsWarning: Boolean = false,
     val tutorialHint: String = "",

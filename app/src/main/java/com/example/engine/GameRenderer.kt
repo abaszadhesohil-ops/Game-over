@@ -27,13 +27,16 @@ class GameRenderer(private val stateMachine: GameStateMachine) : GLSurfaceView.R
 
     private val monsterRigs = mutableMapOf<Int, MonsterRig>()
     private val viewerItems = mutableMapOf<String, SceneNode>()
-    private val viewerPedestal by lazy {
-        SceneNode("pedestal").apply {
+    private var viewerPedestal: SceneNode? = null
+
+    private fun getViewerPedestal(): SceneNode {
+        viewerPedestal?.let { return it }
+        return SceneNode("pedestal").apply {
             mesh = meshCache.getOrCreate("viewer_pedestal") {
                 GeometryBuilder.lathe(listOf(0.001f to 0f, 1.05f to 0f, 1.12f to 0.08f, 0.96f to 0.14f, 0.001f to 0.15f), 28)
             }
             material = SceneMaterial("wood_dark", floatArrayOf(0.85f, 0.78f, 0.72f), roughness = 0.5f)
-        }
+        }.also { viewerPedestal = it }
     }
 
     private val projMatrix = FloatArray(16)
@@ -58,6 +61,7 @@ class GameRenderer(private val stateMachine: GameStateMachine) : GLSurfaceView.R
     private var time = 0f
     private var lastFrameNs = System.nanoTime()
     private var currentQuality = GraphicsQuality.MEDIUM
+    private var initStep = 0 // 0=first clear, 1=shader+async textures, 2=scene meshes, 3=ready
     private var initialized = false
 
     private fun texSizeFor(q: GraphicsQuality): Int = when (q) {
@@ -72,16 +76,15 @@ class GameRenderer(private val stateMachine: GameStateMachine) : GLSurfaceView.R
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glClearColor(0.03f, 0.045f, 0.07f, 1f)
 
-        shader = ShaderProgram(ShaderProgram.MAIN_VERTEX, ShaderProgram.MAIN_FRAGMENT)
-        bindUniforms()
-
-        val q = stateMachine.snapshot.value.settings.graphicsQuality
-        currentQuality = q
-        textures.initAll(texSizeFor(q))
-        itemFactory = ItemMeshFactory(meshCache)
-        shop = ShopBuilder(meshCache, itemFactory).build()
-        monsterBuilder = MonsterBuilder(meshCache)
-        initialized = true
+        // Reset staged boot cleanly (handles EGL context recreation)
+        initialized = false
+        initStep = 0
+        textures.release()
+        meshCache.releaseAll()
+        monsterRigs.clear()
+        viewerItems.clear()
+        viewerPedestal = null
+        textures.initFastFallbacks()
     }
 
     private fun bindUniforms() {
@@ -115,7 +118,8 @@ class GameRenderer(private val stateMachine: GameStateMachine) : GLSurfaceView.R
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         GLES30.glViewport(0, 0, width, height)
         val aspect = width.toFloat() / height.coerceAtLeast(1).toFloat()
-        Matrix.perspectiveM(projMatrix, 0, 56f, aspect, 0.1f, 38f)
+        val fov = if (aspect > 1.05f) 46f else 58f
+        Matrix.perspectiveM(projMatrix, 0, fov, aspect, 0.1f, 38f)
     }
 
     private fun getMonsterRig(id: Int): MonsterRig {
@@ -127,7 +131,33 @@ class GameRenderer(private val stateMachine: GameStateMachine) : GLSurfaceView.R
     }
 
     override fun onDrawFrame(gl: GL10?) {
-        if (!initialized) return
+        if (!initialized) {
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+            when (initStep) {
+                0 -> {
+                    // Deliver an instant valid frame so SurfaceSyncGroup completes well under 1000ms
+                    initStep = 1
+                }
+                1 -> {
+                    shader = ShaderProgram(ShaderProgram.MAIN_VERTEX, ShaderProgram.MAIN_FRAGMENT)
+                    bindUniforms()
+                    currentQuality = stateMachine.snapshot.value.settings.graphicsQuality
+                    textures.requestBuildAsync(texSizeFor(currentQuality))
+                    initStep = 2
+                }
+                2 -> {
+                    itemFactory = ItemMeshFactory(meshCache)
+                    shop = ShopBuilder(meshCache, itemFactory).build()
+                    monsterBuilder = MonsterBuilder(meshCache)
+                    textures.uploadPending(maxPerFrame = 4)
+                    initStep = 3
+                    initialized = true
+                    lastFrameNs = System.nanoTime()
+                }
+            }
+            return
+        }
+
         val now = System.nanoTime()
         val dt = ((now - lastFrameNs) / 1_000_000_000f).coerceIn(0f, 0.08f)
         lastFrameNs = now
@@ -136,8 +166,9 @@ class GameRenderer(private val stateMachine: GameStateMachine) : GLSurfaceView.R
         val snap = stateMachine.snapshot.value
         if (snap.settings.graphicsQuality != currentQuality) {
             currentQuality = snap.settings.graphicsQuality
-            textures.initAll(texSizeFor(currentQuality))
+            textures.requestBuildAsync(texSizeFor(currentQuality))
         }
+        textures.uploadPending(maxPerFrame = 4)
 
         camera.lookYaw = stateMachine.cameraYawLook
         camera.lookPitch = stateMachine.cameraPitchLook
@@ -162,9 +193,10 @@ class GameRenderer(private val stateMachine: GameStateMachine) : GLSurfaceView.R
         Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)
 
         uploadStudioLights(p, (t - p).normalized())
-        viewerPedestal.setPos(0f, -0.05f, 0f)
-        viewerPedestal.updateWorld(identityMat)
-        drawTree(viewerPedestal, false)
+        val pedestal = getViewerPedestal()
+        pedestal.setPos(0f, -0.05f, 0f)
+        pedestal.updateWorld(identityMat)
+        drawTree(pedestal, false)
 
         if (snap.viewerIsMonster) {
             val rig = getMonsterRig(snap.viewerMonsterId)
@@ -507,9 +539,13 @@ class GameRenderer(private val stateMachine: GameStateMachine) : GLSurfaceView.R
     fun release() {
         meshCache.releaseAll()
         textures.release()
-        if (initialized) shader.release()
+        if (initStep >= 2 && ::shader.isInitialized) {
+            shader.release()
+        }
         monsterRigs.clear()
         viewerItems.clear()
+        viewerPedestal = null
         initialized = false
+        initStep = 0
     }
 }

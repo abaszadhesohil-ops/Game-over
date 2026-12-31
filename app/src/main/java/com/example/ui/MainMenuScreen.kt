@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -56,6 +56,8 @@ fun MainMenuScreen(
     onOpenEndings: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenModelViewer: () -> Unit,
+    onOpenUpdatePanel: () -> Unit,
+    onToggleOrientation: () -> Unit,
     onAcceptWarning: () -> Unit,
     onResetCorrupted: () -> Unit
 ) {
@@ -67,7 +69,9 @@ fun MainMenuScreen(
         label = "title_flicker"
     )
 
-    Box(
+    val isLandscape = snapshot.settings.landscapeMode
+
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(
@@ -76,137 +80,200 @@ fun MainMenuScreen(
                 )
             )
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .padding(horizontal = 20.dp, vertical = 14.dp)
     ) {
-        // Upper atmospheric signboard over live rain 3D shop
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
-                modifier = Modifier
-                    .background(Color(0x70140E0A), RoundedCornerShape(999.dp))
-                    .border(1.dp, NeonGreen.copy(alpha = 0.45f * flicker), RoundedCornerShape(999.dp))
-                    .padding(horizontal = 14.dp, vertical = 5.dp)
+        val wide = maxWidth > maxHeight
+
+        val titleBlock: @Composable (Modifier) -> Unit = { mod ->
+            Column(
+                modifier = mod,
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Box(
+                    modifier = Modifier
+                        .background(Color(0x70140E0A), RoundedCornerShape(999.dp))
+                        .border(1.dp, NeonGreen.copy(alpha = 0.45f * flicker), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 14.dp, vertical = 5.dp)
                 ) {
-                    Icon(
-                        imageVector = ShopIcons.Bell,
-                        contentDescription = null,
-                        tint = NeonGreen.copy(alpha = flicker),
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Text(
-                        text = "شیفت شبانه • بدهی ۷۰۰۰ سکه",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = NeonGreen.copy(alpha = 0.92f * flicker)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = ShopIcons.Bell,
+                            contentDescription = null,
+                            tint = NeonGreen.copy(alpha = flicker),
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = "شیفت شبانه • بدهی ۷۰۰۰ سکه",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = NeonGreen.copy(alpha = 0.92f * flicker)
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                Text(
+                    text = "شیفت هفتم",
+                    style = MaterialTheme.typography.displayLarge.copy(
+                        shadow = Shadow(
+                            color = BrassAmber.copy(alpha = 0.65f * flicker),
+                            offset = Offset(0f, 4f),
+                            blurRadius = 22f
+                        )
+                    ),
+                    color = BrassBright
+                )
+
+                Spacer(Modifier.height(4.dp))
+
+                Text(
+                    text = "مغازه‌ی جاده‌ی کوهستانی • ۷ شب بقا • ۱۰ پایان",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Parchment.copy(alpha = 0.86f),
+                    textAlign = TextAlign.Center
+                )
+
+                if (snapshot.statusBanner.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    val bannerColor = if (snapshot.statusIsWarning) WarningCrimson else NeonGreen
+                    Box(
+                        modifier = Modifier
+                            .background(bannerColor.copy(alpha = 0.16f), RoundedCornerShape(10.dp))
+                            .border(1.dp, bannerColor.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = snapshot.statusBanner,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = bannerColor,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
-
-            Spacer(Modifier.height(10.dp))
-
-            Text(
-                text = "شیفت هفتم",
-                style = MaterialTheme.typography.displayLarge.copy(
-                    shadow = Shadow(
-                        color = BrassAmber.copy(alpha = 0.65f * flicker),
-                        offset = Offset(0f, 4f),
-                        blurRadius = 22f
-                    )
-                ),
-                color = BrassBright
-            )
-
-            Spacer(Modifier.height(4.dp))
-
-            Text(
-                text = "مغازه‌ی جاده‌ی کوهستانی • ۷ شب بقا • ۱۰ پایان",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Parchment.copy(alpha = 0.86f),
-                textAlign = TextAlign.Center
-            )
         }
 
-        // Bottom tactile aged wood & brass button dock
-        WoodBrassPanel(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .widthIn(max = 460.dp)
-                .padding(bottom = 8.dp),
-            contentPadding = PaddingValues(18.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+        val buttonsDock: @Composable (Modifier) -> Unit = { mod ->
+            WoodBrassPanel(
+                modifier = mod,
+                contentPadding = PaddingValues(16.dp)
             ) {
-                if (snapshot.hasContinueSave) {
-                    BrassActionButton(
-                        text = "ادامه‌ی شیفت (شب ${toPersianDigits(snapshot.night.toString())})",
-                        onClick = onContinue,
-                        icon = ShopIcons.PlayArrow,
-                        accentColor = BrassBright,
-                        primary = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        testTag = "menu_continue_button"
-                    )
-                }
-
-                BrassActionButton(
-                    text = "بازی تازه",
-                    onClick = onNewGame,
-                    icon = ShopIcons.Refresh,
-                    accentColor = BrassAmber,
-                    primary = !snapshot.hasContinueSave,
-                    modifier = Modifier.fillMaxWidth(),
-                    testTag = "menu_new_game_button"
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    BrassActionButton(
-                        text = "پایان‌ها (${toPersianDigits(snapshot.endingsUnlocked.size.toString())}/۱۰)",
-                        onClick = onOpenEndings,
-                        icon = ShopIcons.SparkStar,
-                        accentColor = FridgeCyan,
-                        primary = false,
-                        minHeight = 50.dp,
-                        modifier = Modifier.weight(1f),
-                        testTag = "menu_endings_button"
+                    // First button explicitly labeled "عمودی" to ensure portrait mode
+                    NeonTerminalButton(
+                        text = "عمودی",
+                        onClick = onToggleOrientation,
+                        icon = if (!isLandscape) ShopIcons.CheckSeal else ShopIcons.RotateScreen,
+                        active = !isLandscape,
+                        minHeight = 48.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                        testTag = "menu_portrait_button"
                     )
 
+                    if (snapshot.hasContinueSave) {
+                        BrassActionButton(
+                            text = "ادامه‌ی شیفت (شب ${toPersianDigits(snapshot.night.toString())})",
+                            onClick = onContinue,
+                            icon = ShopIcons.PlayArrow,
+                            accentColor = BrassBright,
+                            primary = true,
+                            minHeight = 50.dp,
+                            modifier = Modifier.fillMaxWidth(),
+                            testTag = "menu_continue_button"
+                        )
+                    }
+
                     BrassActionButton(
-                        text = "تنظیمات",
-                        onClick = onOpenSettings,
-                        icon = ShopIcons.SettingsGear,
+                        text = "بازی تازه",
+                        onClick = onNewGame,
+                        icon = ShopIcons.Refresh,
                         accentColor = BrassAmber,
-                        primary = false,
+                        primary = !snapshot.hasContinueSave,
                         minHeight = 50.dp,
-                        modifier = Modifier.weight(1f),
-                        testTag = "menu_settings_button"
+                        modifier = Modifier.fillMaxWidth(),
+                        testTag = "menu_new_game_button"
                     )
-                }
 
-                NeonTerminalButton(
-                    text = "نمایش مدل‌ها و انیمیشن‌ها",
-                    onClick = onOpenModelViewer,
-                    icon = ShopIcons.ModelCube,
-                    active = false,
-                    minHeight = 48.dp,
-                    modifier = Modifier.fillMaxWidth(),
-                    testTag = "menu_model_viewer_button"
-                )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        BrassActionButton(
+                            text = "پایان‌ها (${toPersianDigits(snapshot.endingsUnlocked.size.toString())}/۱۰)",
+                            onClick = onOpenEndings,
+                            icon = ShopIcons.SparkStar,
+                            accentColor = FridgeCyan,
+                            primary = false,
+                            minHeight = 48.dp,
+                            modifier = Modifier.weight(1f),
+                            testTag = "menu_endings_button"
+                        )
+
+                        BrassActionButton(
+                            text = "تنظیمات",
+                            onClick = onOpenSettings,
+                            icon = ShopIcons.SettingsGear,
+                            accentColor = BrassAmber,
+                            primary = false,
+                            minHeight = 48.dp,
+                            modifier = Modifier.weight(1f),
+                            testTag = "menu_settings_button"
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        NeonTerminalButton(
+                            text = "بروزرسانی و پشتیبان",
+                            onClick = onOpenUpdatePanel,
+                            icon = ShopIcons.ShieldLock,
+                            active = true,
+                            minHeight = 48.dp,
+                            modifier = Modifier.weight(1f),
+                            testTag = "menu_update_backup_button"
+                        )
+                        NeonTerminalButton(
+                            text = "نمایش مدل‌ها",
+                            onClick = onOpenModelViewer,
+                            icon = ShopIcons.ModelCube,
+                            active = false,
+                            minHeight = 48.dp,
+                            modifier = Modifier.weight(1f),
+                            testTag = "menu_model_viewer_button"
+                        )
+                    }
+                }
             }
+        }
+
+        if (wide) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                titleBlock(Modifier.weight(1f).padding(end = 16.dp))
+                buttonsDock(Modifier.weight(1f).widthIn(max = 430.dp))
+            }
+        } else {
+            titleBlock(Modifier.align(Alignment.TopCenter).padding(top = 24.dp))
+            buttonsDock(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .widthIn(max = 460.dp)
+                    .padding(bottom = 8.dp)
+            )
         }
     }
 
